@@ -1,0 +1,19 @@
+.pred-panel { display: grid; gap: .8rem; }
+.panel-head p { color: #607087; font-size: .92rem; }
+.controls { display: flex; gap: 1rem; flex-wrap: wrap; }
+.ctrl-group { display: flex; flex-direction: column; gap: .35rem; min-width: 210px; }
+label { font-size: .85rem; color: #334155; font-weight: 600; }
+select, textarea, input { padding: .65rem .75rem; border: 1px solid #ccd7e5; border-radius: 10px; font: inherit; }
+textarea { width: 100%; }
+
+.btn-row { display: flex; gap: .6rem; }
+.btn-primary { background: #1d4ed8; color: #fff; border: none; border-radius: 10px; padding: .55rem 1rem; cursor: pointer; }
+.btn-secondary { background: #e2e8f0; color: #334155; border: none; border-radius: 10px; padding: .55rem 1rem; cursor: pointer; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .6rem; border-bottom: 1px solid #ebeff5; text-align: left; }
+th { background: #f8fafc; }
+.badge { padding: .2rem .55rem; border-radius: 999px; font-weight: 700; }
+.badge-up { color: #065f46; background: #d1fae5; }
+.badge-down { color: #991b1b; background: #fee2e2; }
+.alert-error { background: #fff4f4; border: 1px solid #f7b2b2; color: #8d1c1c; border-radius: 8px; padding: .55rem .75rem; }

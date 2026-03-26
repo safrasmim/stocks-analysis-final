@@ -1,0 +1,199 @@
+This is now in a **good working state**.
+
+You have:
+
+* real training/evaluation working
+* active model shown correctly
+* benchmark shown correctly
+* live signal working
+* company evidence and OHLC context working
+* status cards working
+* macro-first logic visible
+
+So the project has moved from “broken prototype” to **usable thesis demo**.
+
+## Best next steps
+
+### 1. Freeze this as your current stable version
+
+Do not keep changing everything at once now.
+
+Treat this as:
+
+* **Version 1 stable demo**
+* active model: **XGBoost-inline**
+* advanced NLP path: implemented but secondary
+* LSTM: benchmark only
+
+Make a backup copy or commit it in git now.
+
+### 2. Fix the new ticker onboarding gap
+
+Right now:
+
+* `4003`, `4004`, `7203` are still pending
+* `1150` is OHLC only
+
+So the next important work is **data onboarding completeness**.
+
+You should:
+
+* update ticker registry with the exact final 8-ticker basket you want
+* fetch OHLC + news + announcements for those missing tickers
+* rebuild dataset
+* retrain
+* verify their status changes from `pending` / `ohlc_only` to `ready`
+
+This is probably your biggest remaining functional gap.
+
+### 3. Separate macro/global news from company news
+
+Right now the macro regime still looks like it may be inferred from mixed news, for example:
+
+* `events: war`
+
+For your thesis, this should become cleaner.
+
+Next implementation target:
+
+* dedicated global macro news store
+* macro-only ingestion
+* macro regime built from that layer
+* company evidence built separately
+
+That will strengthen the thesis a lot.
+
+### 4. Improve the signal explanation
+
+Your signal card is already good, but the next upgrade is:
+
+* show **macro contribution score**
+* show **company contribution score**
+* show **OHLC contribution score**
+
+Example:
+
+* Macro: `-0.10`
+* Company: `+0.18`
+* OHLC: `+0.03`
+* Final: `+0.02 HOLD`
+
+That makes the model much more defensible.
+
+### 5. Add ticker onboarding workflow in UI
+
+You already added the button.
+Now make it truly useful:
+
+* add ticker
+* show progress state
+* fetch OHLC
+* fetch news/announcements
+* rebuild dataset
+* retrain
+* then move ticker to ready
+
+That would make your demo much more impressive.
+
+### 6. Add a macro panel
+
+Next frontend improvement:
+
+* separate **Macro Regime** into its own evidence panel
+* show:
+
+  * detected macro events
+  * dates
+  * source headlines
+  * sector-adjusted impact
+
+That aligns directly with your thesis.
+
+### 7. Backfill to 2022
+
+This is the most important thesis-strengthening step.
+
+Your current dataset is still too small.
+To make the project strong academically, next you should backfill:
+
+* OHLC from 2022
+* company news from 2022
+* announcements from 2022
+* macro/global news from 2022
+
+Then rebuild and retrain.
+
+That is where:
+
+* advanced NLP may become more useful
+* LSTM may become more meaningful
+* walk-forward evaluation becomes much stronger
+
+### 8. Run walk-forward evaluation
+
+Right now you have a basic held-out evaluation.
+
+For the final thesis, you should also run:
+
+* rolling / walk-forward validation
+* regime-based comparison
+* per-sector comparison
+* macro-event period comparison
+
+That will give you much stronger report material.
+
+### 9. Decide your final model story
+
+Based on current evidence, your final project story should be:
+
+* **production/default model:** XGBoost with inline features
+* **advanced research pipeline:** advanced NLP feature mode
+* **deep learning benchmark:** LSTM
+* **signal engine:** macro-prioritized, sector-aware, company-evidence-enhanced, OHLC-supported
+
+That is a strong and honest framing.
+
+### 10. Start writing the final report structure now
+
+Even before 200 pages, define the chapter layout:
+
+* introduction
+* literature review
+* system design
+* data architecture
+* macro regime modeling
+* company news/announcement modeling
+* OHLC fallback logic
+* model design
+* experiments
+* results
+* limitations
+* future work
+
+This will save you a lot of time later.
+
+## What I would do next, in exact order
+
+1. commit/backup the current stable version
+2. onboard missing tickers fully
+3. add dedicated global macro news layer
+4. backfill 2022+ data
+5. retrain and evaluate again
+6. run walk-forward validation
+7. improve signal explanation with contribution breakdown
+8. start report drafting
+
+## My honest recommendation
+
+Do **not** redesign the UI again right now.
+It is already good enough for a thesis demo.
+
+From here, the highest-value work is:
+
+* **data completeness**
+* **macro source quality**
+* **evaluation rigor**
+
+Those three will improve the project more than more frontend polish.
+
+If you want, next I’ll give you a **tight execution plan for the next 7 days** so you can move from this stable dashboard to thesis-ready results.
