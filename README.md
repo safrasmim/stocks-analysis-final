@@ -34,7 +34,8 @@ Without `--fetch` the study runs on whatever data is already in `backend/data`.
 | `walkforward.py` | Is every test fold strictly after its training data, with an embargo? |
 | `baselines.py` | Does the model beat majority, persistence, reversal, momentum and a price-only logit? |
 | `metrics.py` | Balanced accuracy, MCC, AUC, Brier and log loss, not accuracy alone |
-| `stats_tests.py` | Pesaran-Timmermann, Diebold-Mariano, McNemar, block bootstrap, Deflated Sharpe |
+| `stats_tests.py` | Pesaran-Timmermann and a date-clustered directional test, Diebold-Mariano, McNemar, block bootstrap, Deflated Sharpe |
+| `robustness.py` | Do conclusions survive other design choices? Could a real effect be detected (power)? Which features matter, and is that stable? |
 | `backtest.py` | Net-of-cost Sharpe, cost sweep and break-even cost |
 | `leakage.py` | Label-shuffle placebo, future-feature canary, legacy label agreement |
 | `study.py` | Runs everything and writes `data/validation/validity_report.json` |

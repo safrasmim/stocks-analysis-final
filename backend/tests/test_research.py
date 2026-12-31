@@ -80,6 +80,22 @@ def test_full_study_with_news_and_macro():
     assert "logistic:price+macro+news" in models
 
 
+
+def test_clustered_directional_test_size():
+    # Under the null, with strong same-day dependence, the clustered test should
+    # reject far less often than the naive Pesaran-Timmermann test.
+    rng = np.random.default_rng(3)
+    rej_naive = rej_clu = 0
+    for _ in range(100):
+        days = np.repeat(np.arange(300), 4)
+        common = np.repeat(rng.integers(0, 2, 300), 4)
+        y = np.where(rng.random(1200) < 0.8, common, rng.integers(0, 2, 1200))
+        x = np.repeat(rng.integers(0, 2, 300), 4)
+        rej_naive += stats_tests.pesaran_timmermann(y, x)["p_value"] < 0.05
+        rej_clu += stats_tests.clustered_directional_test(y, x, days)["p_value"] < 0.05
+    assert rej_clu <= 12 and rej_clu <= rej_naive
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

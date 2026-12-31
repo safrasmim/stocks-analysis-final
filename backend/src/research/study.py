@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 
-from . import alignment, backtest, baselines, data_audit, leakage, stats_tests
+from . import alignment, backtest, baselines, data_audit, leakage, robustness, stats_tests
 from .features_price import PRICE_FEATURES, add_price_features, assert_no_lookahead
 from .labels import add_targets, make_returns
 from .metrics import classification_report
@@ -126,7 +126,7 @@ def _log_loss_vec(y, p):
 def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=None,
               news_path=None, legacy_news_path=None, macro_path_legacy=None,
               n_folds: int = 5, embargo: int = 1, dead_zone: float = 0.0,
-              min_rows_per_ticker: int = 250) -> dict:
+              min_rows_per_ticker: int = 250, power_reps: int = 50) -> dict:
     t0 = time.time()
     prices = load_prices(prices_path)
     counts = prices.groupby("ticker").size()
@@ -210,6 +210,7 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
         yhat = (pt >= 0.5).astype(int)
         rep["model"] = key
         rep["pesaran_timmermann"] = stats_tests.pesaran_timmermann(yt, yhat)
+        rep["directional_clustered"] = stats_tests.clustered_directional_test(yt, yhat, te["Date"].values)
         rep["binomial"] = stats_tests.binomial_test(int((yhat == yt).sum()), len(yt))
         rep["accuracy_ci"] = stats_tests.block_bootstrap_ci((yhat == yt).astype(float), block=20)
         if key != ref_key and ref_key in preds:
@@ -254,6 +255,19 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
         integrity["legacy_label_agreement"] = leakage.legacy_label_agreement(
             legacy, make_returns(load_prices(prices_path)).rename(columns={"Date": "Date"}))
     report["integrity"] = integrity
+
+    # 6. Robustness: sensitivity to design choices, statistical power, feature importance
+    best_fs = max((x for x in report["results"] if not x["model"].startswith("baseline")),
+                  key=lambda x: x["auc"] or 0)["model"]
+    best_model_name, best_set = best_fs.split(":")
+    report["robustness"] = {
+        "sensitivity": robustness.sensitivity(panel, PRICE_FEATURES),
+        "power": robustness.power_analysis(panel, PRICE_FEATURES, reps=power_reps),
+        "importance": robustness.fold_importance(panel, feature_sets[best_set],
+                                                 MODEL_FACTORIES[best_model_name]),
+        "importance_model": best_fs,
+    }
+    report["robustness"]["minimum_detectable"] = robustness.minimum_detectable(report["robustness"]["power"])
     report["examiner_questions"] = examiner_questions(report, bool(news_cols), bool(macro_cols))
     report["runtime_sec"] = round(time.time() - t0, 1)
 
@@ -344,9 +358,10 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "Placebo and canary tests run on every study.")
     add("baselines", "Does the model beat simple benchmarks?",
         "pass" if best_model["accuracy"] > best_base["accuracy"] and
-        best_model["pesaran_timmermann"]["p_value"] < 0.05 else "warn",
+        best_model["directional_clustered"]["p_value"] < 0.05 else "warn",
         f"Best model {best_model['model']}: accuracy {best_model['accuracy']:.3f}, AUC "
-        f"{best_model['auc']:.3f}, Pesaran-Timmermann p = {best_model['pesaran_timmermann']['p_value']:.3f}. "
+        f"{best_model['auc']:.3f}, date-clustered directional test p = "
+        f"{best_model['directional_clustered']['p_value']:.3f}. "
         f"Best baseline {best_base['model']}: accuracy {best_base['accuracy']:.3f}.",
         "Majority, persistence, reversal, momentum and price-only logistic baselines on identical folds.")
     ds = best_model["deflated_sharpe"]
@@ -361,6 +376,32 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "info",
         "By year: " + ", ".join(f"{int(x['year'])} {x['accuracy']:.3f}" for x in best_model["by_year"]),
         "Per-year and high/low volatility breakdowns for every model.")
+    rb = r.get("robustness", {})
+    if rb:
+        sens = rb["sensitivity"]
+        sig = [x for x in sens if x["pt_p"] < 0.05]
+        add("sensitivity", "Do the conclusions depend on arbitrary design choices?",
+            "pass" if len(sig) in (0, len(sens)) else "warn",
+            f"{len(sens)} variants of dead zone, embargo and fold count; accuracy ranges "
+            f"{min(x['accuracy'] for x in sens):.3f} to {max(x['accuracy'] for x in sens):.3f}; "
+            f"{len(sig)} of {len(sens)} variants show a significant date-clustered directional test.",
+            "Sensitivity grid over dead zone (0, 0.25%, 0.5%), embargo (1, 5 days) and folds (5, 8).")
+        md = rb.get("minimum_detectable")
+        fp = next((x["detection_rate"] for x in rb["power"] if x["signal_correlation"] == 0), None)
+        add("power", "Could the study detect a real effect if one existed?",
+            "info",
+            (f"A signal with correlation {md['signal_correlation']:.2f} to the forward excess return is "
+             f"detected in {md['detection_rate']:.0%} of simulations (mean accuracy {md['mean_accuracy']:.3f}); "
+             f"weaker effects may go undetected. False-positive rate with no signal: {fp:.0%}." if md else
+             "No simulated strength reached 80% detection; the design is under-powered for small effects."),
+            "Power simulation injects signals of known strength into the real price panel.")
+        imp = rb["importance"]
+        add("importance", "Which inputs drive the model, and is that stable?",
+            "info",
+            f"Top features for {rb['importance_model']}: " +
+            ", ".join(f"{x['feature']} ({x['mean_auc_drop']:+.4f})" for x in imp["features"][:3]) +
+            f"; rank stability across folds (Spearman) {imp['rank_stability_spearman']:.2f}.",
+            "Permutation importance on every test fold, with stability across folds.")
     add("macro_value", "Do macro variables add information?",
         "open" if not has_macro else "info",
         "No real, release-dated macro series supplied yet." if not has_macro else

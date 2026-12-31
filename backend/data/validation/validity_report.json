@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T03:57:26.722601+00:00",
+  "generated_at": "2026-12-31T04:13:08.538681+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -215,6 +215,12 @@
         "stat": 2.5148490643965946,
         "p_value": 0.005954167656643583
       },
+      "directional_clustered": {
+        "stat": 2.6893283585263803,
+        "p_value": 0.0035797977745611886,
+        "n_dates": 608,
+        "excess_hit_rate": 0.025261068862523703
+      },
       "binomial": {
         "hit_rate": 0.5213991769547325,
         "p_value": 0.01832231398070764
@@ -361,6 +367,12 @@
       "pesaran_timmermann": {
         "stat": 0.5005735019731166,
         "p_value": 0.3083356575236893
+      },
+      "directional_clustered": {
+        "stat": 0.4945861680119549,
+        "p_value": 0.3104461339749427,
+        "n_dates": 608,
+        "excess_hit_rate": 0.004412281983027525
       },
       "binomial": {
         "hit_rate": 0.5209876543209877,
@@ -509,6 +521,12 @@
         "stat": 0.6354118101081905,
         "p_value": 0.2625799337617456
       },
+      "directional_clustered": {
+        "stat": 0.5073909883306212,
+        "p_value": 0.3059402537545528,
+        "n_dates": 608,
+        "excess_hit_rate": 0.003935396595245231
+      },
       "binomial": {
         "hit_rate": 0.5308641975308642,
         "p_value": 0.0012495038214699603
@@ -519,9 +537,9 @@
         "hi": 0.5461008230452674
       },
       "dm_vs_logistic_price": {
-        "stat": 0.4105057832142552,
-        "p_value": 0.6814349620113203,
-        "mean_diff": 0.0003643304037733115
+        "stat": 0.4105057832142538,
+        "p_value": 0.6814349620113214,
+        "mean_diff": 0.00036433040377331015
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 128,
@@ -655,6 +673,12 @@
       "pesaran_timmermann": {
         "stat": 0.7635136653160601,
         "p_value": 0.22257855787691894
+      },
+      "directional_clustered": {
+        "stat": 0.2969613565798641,
+        "p_value": 0.38324800598621656,
+        "n_dates": 608,
+        "excess_hit_rate": 0.0020312181074416736
       },
       "binomial": {
         "hit_rate": 0.5349794238683128,
@@ -792,6 +816,12 @@
       "pesaran_timmermann": {
         "stat": 1.1102230246251565e-10,
         "p_value": 0.49999999995570854
+      },
+      "directional_clustered": {
+        "stat": -0.004241560119469159,
+        "p_value": 0.5016921325927071,
+        "n_dates": 608,
+        "excess_hit_rate": -2.8089127138779185e-05
       },
       "binomial": {
         "hit_rate": 0.5341563786008231,
@@ -940,6 +970,12 @@
         "stat": -0.5771664101849386,
         "p_value": 0.7180864771808652
       },
+      "directional_clustered": {
+        "stat": -0.6953701971352573,
+        "p_value": 0.7565883336509702,
+        "n_dates": 608,
+        "excess_hit_rate": -0.006238214237328288
+      },
       "binomial": {
         "hit_rate": 0.4925925925925926,
         "p_value": 0.7735447137580809
@@ -1086,6 +1122,12 @@
       "pesaran_timmermann": {
         "stat": -3.106166272329617,
         "p_value": 0.9990523494461591
+      },
+      "directional_clustered": {
+        "stat": -3.2586856951560135,
+        "p_value": 0.9994403520123966,
+        "n_dates": 608,
+        "excess_hit_rate": -0.03128895265172274
       },
       "binomial": {
         "hit_rate": 0.46584362139917695,
@@ -1268,6 +1310,241 @@
       "meaning": "stored labels match real next-day moves no better than a coin flip; they were not derived from the market"
     }
   },
+  "robustness": {
+    "sensitivity": [
+      {
+        "dead_zone": 0.0,
+        "embargo": 1,
+        "folds": 5,
+        "n_test": 2430,
+        "accuracy": 0.5349794238683128,
+        "majority_rate": 0.534156378600823,
+        "auc": 0.5012515857502982,
+        "pt_p": 0.38324800598621656
+      },
+      {
+        "dead_zone": 0.0,
+        "embargo": 1,
+        "folds": 8,
+        "n_test": 2430,
+        "accuracy": 0.5358024691358024,
+        "majority_rate": 0.534156378600823,
+        "auc": 0.5040317531184153,
+        "pt_p": 0.34242095942793416
+      },
+      {
+        "dead_zone": 0.0,
+        "embargo": 5,
+        "folds": 5,
+        "n_test": 2430,
+        "accuracy": 0.5362139917695473,
+        "majority_rate": 0.534156378600823,
+        "auc": 0.5019410128112289,
+        "pt_p": 0.32387812335260613
+      },
+      {
+        "dead_zone": 0.0,
+        "embargo": 5,
+        "folds": 8,
+        "n_test": 2430,
+        "accuracy": 0.5382716049382716,
+        "majority_rate": 0.534156378600823,
+        "auc": 0.5027039424610844,
+        "pt_p": 0.22178933761477992
+      },
+      {
+        "dead_zone": 0.0025,
+        "embargo": 1,
+        "folds": 5,
+        "n_test": 1683,
+        "accuracy": 0.5139631610219846,
+        "majority_rate": 0.5062388591800356,
+        "auc": 0.5113458528951487,
+        "pt_p": 0.14049296853960858
+      },
+      {
+        "dead_zone": 0.0025,
+        "embargo": 1,
+        "folds": 8,
+        "n_test": 1683,
+        "accuracy": 0.5163398692810458,
+        "majority_rate": 0.5062388591800356,
+        "auc": 0.5132243521296249,
+        "pt_p": 0.19096184604493516
+      },
+      {
+        "dead_zone": 0.0025,
+        "embargo": 5,
+        "folds": 5,
+        "n_test": 1683,
+        "accuracy": 0.5133689839572193,
+        "majority_rate": 0.5062388591800356,
+        "auc": 0.511033711293029,
+        "pt_p": 0.16102548838095987
+      },
+      {
+        "dead_zone": 0.0025,
+        "embargo": 5,
+        "folds": 8,
+        "n_test": 1683,
+        "accuracy": 0.5181224004753416,
+        "majority_rate": 0.5062388591800356,
+        "auc": 0.5120125082625717,
+        "pt_p": 0.14030072889434697
+      },
+      {
+        "dead_zone": 0.005,
+        "embargo": 1,
+        "folds": 5,
+        "n_test": 1171,
+        "accuracy": 0.5140905209222887,
+        "majority_rate": 0.5217762596071733,
+        "auc": 0.5165419686696282,
+        "pt_p": 0.46631147176064036
+      },
+      {
+        "dead_zone": 0.005,
+        "embargo": 1,
+        "folds": 8,
+        "n_test": 1171,
+        "accuracy": 0.5251921434671221,
+        "majority_rate": 0.5217762596071733,
+        "auc": 0.5230623100303952,
+        "pt_p": 0.23164742280786554
+      },
+      {
+        "dead_zone": 0.005,
+        "embargo": 5,
+        "folds": 5,
+        "n_test": 1171,
+        "accuracy": 0.5140905209222887,
+        "majority_rate": 0.5217762596071733,
+        "auc": 0.517664250642974,
+        "pt_p": 0.47507774530382774
+      },
+      {
+        "dead_zone": 0.005,
+        "embargo": 5,
+        "folds": 8,
+        "n_test": 1171,
+        "accuracy": 0.5251921434671221,
+        "majority_rate": 0.5217762596071733,
+        "auc": 0.5245996025251344,
+        "pt_p": 0.21946333748106417
+      }
+    ],
+    "power": [
+      {
+        "signal_correlation": 0.0,
+        "detection_rate": 0.0,
+        "mean_accuracy": 0.5348395061728395,
+        "mean_auc": 0.5029932976528173
+      },
+      {
+        "signal_correlation": 0.02,
+        "detection_rate": 0.04,
+        "mean_accuracy": 0.5348559670781893,
+        "mean_auc": 0.504326784343404
+      },
+      {
+        "signal_correlation": 0.04,
+        "detection_rate": 0.06,
+        "mean_accuracy": 0.5328230452674897,
+        "mean_auc": 0.5104136154017869
+      },
+      {
+        "signal_correlation": 0.06,
+        "detection_rate": 0.18,
+        "mean_accuracy": 0.5330123456790123,
+        "mean_auc": 0.5189640490670616
+      },
+      {
+        "signal_correlation": 0.08,
+        "detection_rate": 0.42,
+        "mean_accuracy": 0.5350205761316872,
+        "mean_auc": 0.5294900009255882
+      },
+      {
+        "signal_correlation": 0.1,
+        "detection_rate": 0.56,
+        "mean_accuracy": 0.5378106995884774,
+        "mean_auc": 0.5317573788432326
+      },
+      {
+        "signal_correlation": 0.15,
+        "detection_rate": 0.94,
+        "mean_accuracy": 0.5452510288065844,
+        "mean_auc": 0.5534022715022295
+      }
+    ],
+    "importance": {
+      "features": [
+        {
+          "feature": "ret_5",
+          "mean_auc_drop": 0.00679035699963859,
+          "sd": 0.015432833944194764,
+          "positive_in_folds": 2
+        },
+        {
+          "feature": "volume_z_20",
+          "mean_auc_drop": 0.005095502487570051,
+          "sd": 0.0065064117044554975,
+          "positive_in_folds": 4
+        },
+        {
+          "feature": "ret_20",
+          "mean_auc_drop": 0.004178777806040331,
+          "sd": 0.006200664432270392,
+          "positive_in_folds": 4
+        },
+        {
+          "feature": "dist_ma_20",
+          "mean_auc_drop": 0.002766628022193969,
+          "sd": 0.014403020888771866,
+          "positive_in_folds": 3
+        },
+        {
+          "feature": "ret_1",
+          "mean_auc_drop": 0.002277984918389004,
+          "sd": 0.009103744701692713,
+          "positive_in_folds": 4
+        },
+        {
+          "feature": "vol_ratio_5_20",
+          "mean_auc_drop": 0.0007480041368882499,
+          "sd": 0.008811161738858321,
+          "positive_in_folds": 2
+        },
+        {
+          "feature": "hl_range",
+          "mean_auc_drop": -0.0008679679785282883,
+          "sd": 0.007754535552300777,
+          "positive_in_folds": 1
+        },
+        {
+          "feature": "rsi_14",
+          "mean_auc_drop": -0.0018329432653072402,
+          "sd": 0.019259911085072693,
+          "positive_in_folds": 2
+        },
+        {
+          "feature": "vol_20",
+          "mean_auc_drop": -0.0025683933207495775,
+          "sd": 0.010355320361333529,
+          "positive_in_folds": 3
+        }
+      ],
+      "rank_stability_spearman": -0.12666666666666665,
+      "n_folds": 5
+    },
+    "importance_model": "gradient_boosting:price",
+    "minimum_detectable": {
+      "signal_correlation": 0.15,
+      "detection_rate": 0.94,
+      "mean_accuracy": 0.5452510288065844,
+      "mean_auc": 0.5534022715022295
+    }
+  },
   "examiner_questions": [
     {
       "id": "data_real",
@@ -1315,7 +1592,7 @@
       "id": "baselines",
       "question": "Does the model beat simple benchmarks?",
       "status": "warn",
-      "evidence": "Best model gradient_boosting:price: accuracy 0.521, AUC 0.512, Pesaran-Timmermann p = 0.308. Best baseline baseline:majority: accuracy 0.534.",
+      "evidence": "Best model gradient_boosting:price: accuracy 0.521, AUC 0.512, date-clustered directional test p = 0.310. Best baseline baseline:majority: accuracy 0.534.",
       "how_the_app_answers": "Majority, persistence, reversal, momentum and price-only logistic baselines on identical folds."
     },
     {
@@ -1333,6 +1610,27 @@
       "how_the_app_answers": "Per-year and high/low volatility breakdowns for every model."
     },
     {
+      "id": "sensitivity",
+      "question": "Do the conclusions depend on arbitrary design choices?",
+      "status": "pass",
+      "evidence": "12 variants of dead zone, embargo and fold count; accuracy ranges 0.513 to 0.538; 0 of 12 variants show a significant date-clustered directional test.",
+      "how_the_app_answers": "Sensitivity grid over dead zone (0, 0.25%, 0.5%), embargo (1, 5 days) and folds (5, 8)."
+    },
+    {
+      "id": "power",
+      "question": "Could the study detect a real effect if one existed?",
+      "status": "info",
+      "evidence": "A signal with correlation 0.15 to the forward excess return is detected in 94% of simulations (mean accuracy 0.545); weaker effects may go undetected. False-positive rate with no signal: 0%.",
+      "how_the_app_answers": "Power simulation injects signals of known strength into the real price panel."
+    },
+    {
+      "id": "importance",
+      "question": "Which inputs drive the model, and is that stable?",
+      "status": "info",
+      "evidence": "Top features for gradient_boosting:price: ret_5 (+0.0068), volume_z_20 (+0.0051), ret_20 (+0.0042); rank stability across folds (Spearman) -0.13.",
+      "how_the_app_answers": "Permutation importance on every test fold, with stability across folds."
+    },
+    {
       "id": "macro_value",
       "question": "Do macro variables add information?",
       "status": "open",
@@ -1347,5 +1645,5 @@
       "how_the_app_answers": "Ablation compares price, news, and combined feature sets on identical folds."
     }
   ],
-  "runtime_sec": 5.4
+  "runtime_sec": 21.4
 }

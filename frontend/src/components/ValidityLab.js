@@ -54,7 +54,7 @@ function Results({ results }) {
         <thead>
           <tr>
             <th>Model : features</th><th>Accuracy (95% CI)</th><th>Bal. acc.</th><th>AUC</th><th>MCC</th>
-            <th>Brier</th><th>PT p</th><th>DM p vs price logit</th><th>Net Sharpe 10 bps</th>
+            <th>Brier</th><th>PT p</th><th>Clustered p</th><th>DM p vs price logit</th><th>Net Sharpe 10 bps</th>
             <th>Break-even bps</th><th>Deflated Sharpe</th>
           </tr>
         </thead>
@@ -66,6 +66,7 @@ function Results({ results }) {
               <td>{pct(r.balanced_accuracy)}</td><td>{fmt(r.auc)}</td><td>{fmt(r.mcc)}</td>
               <td>{fmt(r.brier)}</td>
               <td className={r.pesaran_timmermann?.p_value < 0.05 ? 'vl-sig' : ''}>{fmt(r.pesaran_timmermann?.p_value)}</td>
+              <td className={r.directional_clustered?.p_value < 0.05 ? 'vl-sig' : ''}>{fmt(r.directional_clustered?.p_value)}</td>
               <td className={r.dm_vs_logistic_price?.p_value < 0.05 ? 'vl-sig' : ''}>{fmt(r.dm_vs_logistic_price?.p_value)}</td>
               <td>{fmt(r.backtest_10bps?.net_sharpe, 2)}</td>
               <td>{fmt(r.breakeven_cost_bps, 1)}</td>
@@ -75,7 +76,9 @@ function Results({ results }) {
         </tbody>
       </table>
       <p className="vl-note">
-        PT: Pesaran-Timmermann directional test. DM: Diebold-Mariano test on log loss with Newey-West
+        PT: Pesaran-Timmermann directional test, which treats stock-days as independent. Clustered: the same
+        test averaged within each date with a Newey-West error, robust to stocks moving together; it is the
+        test used for conclusions. DM: Diebold-Mariano test on log loss with Newey-West
         variance. Deflated Sharpe: probability that the Sharpe ratio beats the best of all configurations
         tried by luck (Bailey and López de Prado, 2014). Shaded rows are baselines.
       </p>
@@ -125,6 +128,45 @@ function Integrity({ integrity }) {
   );
 }
 
+function Robustness({ rb }) {
+  if (!rb) return null;
+  return (
+    <>
+      <h4>Sensitivity to design choices (price-only logistic regression)</h4>
+      <table className="vl-table">
+        <thead><tr><th>Dead zone</th><th>Embargo (days)</th><th>Folds</th><th>Test rows</th><th>Accuracy</th>
+          <th>Majority rate</th><th>AUC</th><th>Clustered p</th></tr></thead>
+        <tbody>{rb.sensitivity.map((x, i) => (
+          <tr key={i}><td>{pct(x.dead_zone)}</td><td>{x.embargo}</td><td>{x.folds}</td><td>{x.n_test}</td>
+            <td>{pct(x.accuracy)}</td><td>{pct(x.majority_rate)}</td><td>{fmt(x.auc)}</td>
+            <td className={x.pt_p < 0.05 ? 'vl-sig' : ''}>{fmt(x.pt_p)}</td></tr>))}
+        </tbody>
+      </table>
+      <h4>Statistical power: could a real signal be detected?</h4>
+      <p className="vl-note">A synthetic signal with a set correlation to the forward excess return is added to the
+        real price panel; the detection rate is the share of simulations in which the clustered test is significant
+        at 5%. The zero row is the false-positive rate.</p>
+      <table className="vl-table">
+        <thead><tr><th>Signal correlation</th><th>Detection rate</th><th>Mean accuracy</th><th>Mean AUC</th></tr></thead>
+        <tbody>{rb.power.map((x) => (
+          <tr key={x.signal_correlation}><td>{fmt(x.signal_correlation, 2)}</td><td>{pct(x.detection_rate)}</td>
+            <td>{pct(x.mean_accuracy)}</td><td>{fmt(x.mean_auc)}</td></tr>))}
+        </tbody>
+      </table>
+      <h4>Feature importance for {rb.importance_model} (drop in AUC when a feature is shuffled)</h4>
+      <table className="vl-table">
+        <thead><tr><th>Feature</th><th>Mean AUC drop</th><th>SD across folds</th><th>Positive in folds</th></tr></thead>
+        <tbody>{rb.importance.features.map((x) => (
+          <tr key={x.feature}><td>{x.feature}</td><td>{fmt(x.mean_auc_drop, 4)}</td><td>{fmt(x.sd, 4)}</td>
+            <td>{x.positive_in_folds} of {rb.importance.n_folds}</td></tr>))}
+        </tbody>
+      </table>
+      <p className="vl-note">Rank stability across folds (Spearman): {fmt(rb.importance.rank_stability_spearman, 2)}.
+        Values near zero mean no feature is reliably important.</p>
+    </>
+  );
+}
+
 export default function ValidityLab() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
@@ -167,6 +209,7 @@ export default function ValidityLab() {
           <section><h3>What an examiner will ask</h3><Questions questions={report.examiner_questions} /></section>
           <section><h3>Out-of-sample results</h3><Results results={report.results} /></section>
           <section><h3>Net annual return as trading costs rise</h3><CostChart results={report.results} /></section>
+          <section><h3>Robustness, power and feature importance</h3><Robustness rb={report.robustness} /></section>
           <section><h3>Integrity and leakage tests</h3><Integrity integrity={report.integrity} /></section>
           <section><h3>Data audit</h3><DataAudit datasets={report.data_audit} /></section>
           <section>

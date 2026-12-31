@@ -9,6 +9,12 @@ Root cause of AUC < 0.5:
 Fix: stratified train/test split (same UP/DOWN ratio in both sets).
   --split-mode stratified  [default — balanced evaluation]
   --split-mode time        [chronological — shows regime transfer]
+
+NOTE (thesis): the default stratified random split mixes future days into
+training, so its scores are an upper bound, not an out-of-sample forecast.
+The 'time' split's AUC < 0.5 is itself a finding (regime shift), and the
+leakage-safe study with walk-forward folds, baselines and significance tests
+is scripts/run_validation_study.py (see src/research/).
 """
 import sys, argparse, os, warnings
 import numpy as np

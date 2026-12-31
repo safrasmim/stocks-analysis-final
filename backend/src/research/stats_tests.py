@@ -118,3 +118,26 @@ def deflated_sharpe(returns, n_trials: int, sr_trials_var: float | None = None,
     return {"sharpe_annual": float(sr * math.sqrt(periods_per_year)),
             "sr0_annual": float(sr0 * math.sqrt(periods_per_year)),
             "n_trials": int(n_trials), "dsr": float(dsr)}
+
+
+def clustered_directional_test(y_true, y_pred, dates, lags: int = 5) -> dict:
+    """
+    Directional accuracy test that is robust to cross-sectional and serial
+    dependence.  The classic Pesaran-Timmermann test treats every stock-day as
+    independent; in a panel, stocks on the same day move together, so its
+    p-values are too small.  Here the excess hit rate over the Pesaran-
+    Timmermann benchmark p* is averaged within each date, and the mean of
+    those daily values is tested with a Newey-West standard error.
+    """
+    y = np.asarray(y_true).astype(int); x = np.asarray(y_pred).astype(int)
+    d = np.asarray(dates)
+    py, px = y.mean(), x.mean()
+    p_star = py * px + (1 - py) * (1 - px)
+    import pandas as _pd
+    daily = _pd.Series((y == x).astype(float) - p_star).groupby(d).mean().sort_index().values
+    if len(daily) < 30:
+        return {"stat": float("nan"), "p_value": float("nan"), "n_dates": int(len(daily))}
+    var = _newey_west_var(daily, lags)
+    s = daily.mean() / math.sqrt(max(var, 1e-18))
+    return {"stat": float(s), "p_value": float(1 - stats.norm.cdf(s)), "n_dates": int(len(daily)),
+            "excess_hit_rate": float(daily.mean())}

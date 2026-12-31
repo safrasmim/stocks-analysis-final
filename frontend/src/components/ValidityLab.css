@@ -27,3 +27,4 @@
 .dash-tabs button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: .5rem 1rem; font-weight: 600; color: #334155; cursor: pointer; }
 .dash-tabs button.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 .legacy-warning { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 8px; padding: .6rem .9rem; font-size: .85rem; margin-bottom: .75rem; }
+.validity-lab h4 { margin: 1.25rem 0 .5rem; color: #475569; font-size: .95rem; }
