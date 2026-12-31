@@ -1,6 +1,6 @@
-# Results tables (generated 2026-12-31T21:10:56 UTC)
+# Results tables (generated 2026-12-31T21:27:01 UTC)
 
-Panel: 60651 stock-days, 32 stocks, 2018-01-29 to 2026-12-29; market proxy: equal-weight mean of the universe; 19 configurations tried.
+Panel: 60651 stock-days, 32 stocks, 2018-01-29 to 2026-12-29; market proxy: equal-weight mean of the universe; 25 configurations tried.
 
 Data: Yahoo daily prices (stock_prices_full.csv); Mubasher TDWL news and announcements, timestamps read as UTC (2642 items); Brent, USD index, US 10y, VIX (data/macro_daily.csv); TASI index unavailable (download empty); market proxy is the equal-weight mean of the stocks
 
@@ -11,6 +11,7 @@ News clock check (Riyadh time, 2642 items): 8% between 00:00 and 06:00, 0% on Fr
 | Model | Accuracy | Balanced acc. | AUC | Clustered p | Net Sharpe (10 bps) | Break-even cost (bps) |
 | --- | --- | --- | --- | --- | --- | --- |
 | baseline:reversal | 50.8% | 51.4% | 0.516 | 0.000 | -3.79 | 1.2 |
+| random_forest:price+finbert | 54.8% | 50.0% | 0.513 | 0.421 | 0.58 | 31.3 |
 | random_forest:price+news | 54.8% | 50.0% | 0.513 | 0.418 | 0.61 | 37.6 |
 | random_forest:price | 54.8% | 50.1% | 0.512 | 0.399 | 0.66 | 27.8 |
 | logistic:price+macro | 54.8% | 50.1% | 0.512 | 0.338 | 0.55 | 31.9 |
@@ -19,6 +20,8 @@ News clock check (Riyadh time, 2642 items): 8% between 00:00 and 06:00, 0% on Fr
 | random_forest:price+macro+news | 54.9% | 50.1% | 0.511 | 0.383 | 0.57 | 44.3 |
 | logistic:price | 54.8% | 50.1% | 0.511 | 0.401 | 0.56 | 40.4 |
 | logistic:price+news | 54.8% | 50.1% | 0.511 | 0.390 | 0.54 | 36.1 |
+| logistic:price+finbert | 54.8% | 50.0% | 0.510 | 0.410 | 0.57 | 39.7 |
+| gradient_boosting:price+finbert | 54.8% | 50.1% | 0.510 | 0.326 | 0.51 | 15.9 |
 | gradient_boosting:price+news | 54.8% | 50.1% | 0.510 | 0.336 | 0.45 | 19.2 |
 | gradient_boosting:price | 54.8% | 50.1% | 0.509 | 0.354 | 0.44 | 15.3 |
 | gradient_boosting:price+macro+news | 54.6% | 50.1% | 0.506 | 0.374 | 0.22 | 13.4 |
@@ -27,6 +30,9 @@ News clock check (Riyadh time, 2642 items): 8% between 00:00 and 06:00, 0% on Fr
 | baseline:momentum_20 | 49.6% | 49.6% | 0.496 | 0.882 | -0.96 | -3.4 |
 | gradient_boosting:news | 54.8% | 50.0% | 0.494 | 0.457 | 0.77 | 202.0 |
 | logistic:news | 54.8% | 50.0% | 0.493 | 0.482 | -0.01 | 9.8 |
+| gradient_boosting:finbert | 54.8% | 50.0% | 0.493 | 0.457 | 0.77 | 202.0 |
+| logistic:finbert | 54.8% | 50.0% | 0.493 | 0.462 | 0.68 | 57.3 |
+| random_forest:finbert | 54.8% | 50.0% | 0.489 | 0.481 | 0.06 | 11.2 |
 | random_forest:news | 54.8% | 50.0% | 0.489 | 0.457 | 0.77 | 202.0 |
 | baseline:persistence | 48.1% | 48.4% | 0.484 | 1.000 | -4.86 | -1.2 |
 
@@ -88,15 +94,16 @@ News clock check (Riyadh time, 2642 items): 8% between 00:00 and 06:00, 0% on Fr
 | Could the model have trained on the future? | pass | 5 expanding walk-forward folds with a 1-day embargo; truncation test on price features passed. |
 | Was every news item public before the prediction was made? | pass | 0 of 2638 items fall after their decision cutoff. |
 | Would the pipeline report skill on pure noise? | pass | Shuffled-label AUC 0.502; injected future feature raises AUC to 0.996, so leakage would be caught. |
-| Does the model beat simple benchmarks? | warn | Best model random_forest:price+news: accuracy 0.548, AUC 0.513, date-clustered directional test p = 0.418. Best baseline baseline:majority: accuracy 0.548. |
-| Is the signal useful after trading costs and multiple testing? | warn | Net Sharpe at 10 bps 0.61; break-even cost 37.6 bps; deflated Sharpe probability 0.18 across 19 configurations. |
-| Does performance hold across years and volatility regimes? | info | By year: 2021 0.540, 2022 0.543, 2023 0.565, 2024 0.570, 2025 0.541, 2026 0.527 |
+| Does the model beat simple benchmarks? | warn | Best model random_forest:price+finbert: accuracy 0.548, AUC 0.513, date-clustered directional test p = 0.421. Best baseline baseline:majority: accuracy 0.548. |
+| Is the signal useful after trading costs and multiple testing? | warn | Net Sharpe at 10 bps 0.58; break-even cost 31.3 bps; deflated Sharpe probability 0.12 across 25 configurations. |
+| Does performance hold across years and volatility regimes? | info | By year: 2021 0.540, 2022 0.544, 2023 0.565, 2024 0.570, 2025 0.541, 2026 0.526 |
 | Do the conclusions depend on arbitrary design choices? | pass | 12 variants of dead zone, embargo and fold count; accuracy ranges 0.538 to 0.548; 0 of 12 variants show a significant date-clustered directional test. |
 | Could the study detect a real effect if one existed? | info | A signal with correlation 0.15 to the forward excess return is detected in 100% of simulations (mean accuracy 0.553); weaker effects may go undetected. With no injected signal the price features alone pass in 0% of runs; this is a false-positive rate only if prices carry no signal, so a figure well above 5% means the real price pattern is being detected. |
-| Which inputs drive the model, and is that stable? | info | Top features for random_forest:price+news: ret_1 (+0.0046), dist_ma_20 (+0.0033), vol_ratio_5_20 (+0.0019); rank stability across folds (Spearman) 0.05. |
+| Which inputs drive the model, and is that stable? | info | Top features for random_forest:price+finbert: ret_1 (+0.0045), dist_ma_20 (+0.0044), volume_z_20 (+0.0019); rank stability across folds (Spearman) 0.14. |
 | Do macro variables add information? | info | See price versus price+macro rows with Diebold-Mariano tests. |
 | Does news add information beyond prices? | info | See price versus price+news rows with Diebold-Mariano and McNemar tests. |
-| You tried many configurations. Does anything survive a correction for that? | info | 19 configurations tested. Significant before correction: baseline:reversal. After Holm correction: baseline:reversal. |
+| Would a finance language model instead of a word list change the news result? | info | Same news scored by FinBERT (ProsusAI/finbert, 100% of 2642 items scored): logistic price+FinBERT AUC 0.510 against 0.511 for price alone; Diebold-Mariano p = 0.000 (worse log loss). |
+| You tried many configurations. Does anything survive a correction for that? | info | 25 configurations tested. Significant before correction: baseline:reversal. After Holm correction: baseline:reversal. |
 | Is next-day simply the wrong horizon? | info | 1-day excess return: logistic AUC 0.511 (clustered p 0.40), reversal AUC 0.516; 3-day excess return: logistic AUC 0.514 (clustered p 0.20), reversal AUC 0.514; 5-day excess return: logistic AUC 0.508 (clustered p 0.29), reversal AUC 0.509. |
 | Are the predicted probabilities meaningful? | info | logistic:price: expected calibration error 0.010; predictions span only 0.739 around 0.5, so the model is close to saying 'no idea' on every day. |
 | Is the March prototype's training table safe to split at random? | fail | 101 rows on 70 stock-days. 57% of random-split test rows share a stock-day, and so the label and price features, with a training row; 90% of test rows are older than the newest training row. |
