@@ -1,0 +1,12 @@
+Recovered 2026-09-21 from repo "stocks-analysis-final"
+(local clone: STOCK_ANALYSIS_22022026), branch:
+  origin/codex/analyze-repository-for-alignment-issues  @ 445e3e8
+
+These files were tracked in that branch and then DELETED from the
+mainline in commit e702e80 "Update project files". They exist in no
+other working copy on disk. They were never present in the canonical
+merged copy or in its remote (stocks-analysis-macro).
+
+  THESIS_REPO_GAP_ANALYSIS.md    7137 bytes - methodology critique
+  THESIS_ALIGNMENT_REMEDIATION.md 2698 bytes - remediation plan
+  README_from_alignment_branch.md 2076 bytes - fuller README than mainline's 27-byte stub

@@ -5,6 +5,7 @@ import ModelComparison from './ModelComparison';
 import NewsSignalPanel from './NewsSignalPanel';
 import ValidityLab from './ValidityLab';
 import ProductionPanel from './ProductionPanel';
+import HybridDashboard from './HybridDashboard';
 import './ValidityLab.css';
 import { TICKERS as FALLBACK_TICKERS, TICKER_MAP } from '../config/constants';
 import './Dashboard.css';
@@ -125,6 +126,7 @@ const Dashboard = () => {
           <button className={section === 'validity' ? 'active' : ''} onClick={() => setSection('validity')}>Validity Lab</button>
           <button className={section === 'production' ? 'active' : ''} onClick={() => setSection('production')}>Production service</button>
           <button className={section === 'live' ? 'active' : ''} onClick={() => setSection('live')}>Live signal demo</button>
+          <button className={section === 'hybrid' ? 'active' : ''} onClick={() => setSection('hybrid')}>Hybrid signal engine</button>
         </nav>
 
         {section === 'validity' && (
@@ -133,6 +135,16 @@ const Dashboard = () => {
 
         {section === 'production' && (
           <div className="card"><ProductionPanel /></div>
+        )}
+
+        {section === 'hybrid' && (
+          <div className="card">
+            <div className="legacy-warning">
+              Heuristic signals: news first, then the latest earlier item, then price only. They are
+              not validated forecasts; the Validity Lab measures whether any signal predicts.
+            </div>
+            <HybridDashboard />
+          </div>
         )}
 
         {section === 'live' && <>

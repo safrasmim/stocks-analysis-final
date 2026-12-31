@@ -32,6 +32,13 @@ jobs:
           r = c.get("/research/report"); assert r.status_code in (200, 404), r.text
           assert c.get("/production/report").status_code in (200, 404)
           assert c.post("/production/run").status_code in (200, 401)
+          assert c.get("/hybrid/health").status_code == 200
+          r = c.get("/hybrid/tickers"); assert r.status_code == 200 and len(r.json()) > 0, r.text
+          r = c.get("/hybrid/tickers/status"); assert r.status_code == 200, r.text
+          r = c.get("/hybrid/dashboard/summary"); assert r.status_code == 200, r.text
+          r = c.get("/hybrid/macro/regime"); assert r.status_code == 200, r.text
+          r = c.get("/hybrid/predict/ticker/live", params={"ticker": "1120"}); assert r.status_code in (200, 404), r.text
+          assert c.post("/hybrid/tickers/add", json={"ticker": "abc", "name": "x", "sector": "y"}).status_code == 422
           print("API ok")
           PY
 

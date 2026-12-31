@@ -66,4 +66,18 @@ const apiService = {
              { timeout: 600000, headers: apiKey ? { 'X-API-Key': apiKey } : {} }),
 };
 
+// Hybrid signal engine from the local working copy, served under /hybrid.
+// Writes need the X-API-Key header when PROD_API_KEY is set on the server.
+export const hybridApi = {
+  health:              ()        => api.get('/hybrid/health'),
+  getTickers:          ()        => api.get('/hybrid/tickers'),
+  getTickerStatus:     ()        => api.get('/hybrid/tickers/status'),
+  getDashboardSummary: ()        => api.get('/hybrid/dashboard/summary'),
+  getModelMetrics:     ()        => api.get('/hybrid/models/metrics'),
+  getLiveSignal:       (ticker)  => api.get('/hybrid/predict/ticker/live', { params: { ticker } }),
+  getMacroRegime:      (sector = 'General') => api.get('/hybrid/macro/regime', { params: { sector } }),
+  addTicker: (payload, apiKey = '') =>
+    api.post('/hybrid/tickers/add', payload, { headers: apiKey ? { 'X-API-Key': apiKey } : {} }),
+};
+
 export default apiService;

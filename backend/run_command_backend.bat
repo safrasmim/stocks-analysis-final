@@ -14,6 +14,11 @@ if exist requirements.txt (
    python -m pip install -r requirements.txt
 )
 
+if exist requirements-torch.txt (
+  
+   python -m pip install -r requirements-torch.txt --index-url https://download.pytorch.org/whl/cpu
+)
+
 python ".\scripts\generate_sample_data.py"
 REM Demo mode: generated data is synthetic; pass --allow-synthetic to training.
 if errorlevel 1 pause & exit /b 1

@@ -833,3 +833,9 @@ from .production.api import require_api_key as _prod_key  # noqa: E402
 from .production.api import router as production_router  # noqa: E402
 
 app.include_router(production_router)
+
+# Hybrid signal engine (news first, earlier item, then OHLC fallback) from the
+# local working copy, served under /hybrid.
+from .hybrid_api import router as hybrid_router  # noqa: E402
+
+app.include_router(hybrid_router)
