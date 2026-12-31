@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
@@ -38,16 +39,31 @@ REGISTRY_FILE = REGISTRY_DIR / "ticker_registry.json"
 # =========================================================
 # Defaults / Registry
 # =========================================================
+# The default universe is the one the data scripts download (config.TICKERS), so
+# every default ticker has prices and news once the fetch scripts have run.
+_SECTOR_ALIAS = {"Petrochemicals": "Materials", "Mining": "Materials",
+                 "Telecommunications": "Telecom", "Financial Services": "Banking"}
+try:
+    from .config import TICKERS as _CONFIG_TICKERS
+except Exception:  # config needs pydantic-settings; keep the module importable without it
+    _CONFIG_TICKERS = {}
 DEFAULT_TICKERS = {
-    "1120": {"name": "Al Rajhi Bank", "sector": "Banking", "description": "Large-cap Saudi banking exposure."},
-    "2010": {"name": "SABIC", "sector": "Materials", "description": "Petrochemicals and industrial materials."},
-    "2222": {"name": "Saudi Aramco", "sector": "Energy", "description": "Energy/oil macro sensitivity."},
-    "4110": {"name": "Tawuniya", "sector": "Insurance", "description": "Insurance and defensive financial exposure."},
-    "7010": {"name": "STC", "sector": "Telecom", "description": "Telecom and digital services exposure."},
-    "4003": {"name": "eXtra", "sector": "Consumer", "description": "Consumer/electronics retail exposure."},
-    "4004": {"name": "Dallah Healthcare", "sector": "Healthcare", "description": "Healthcare defensive exposure."},
-    "7203": {"name": "Elm", "sector": "Software", "description": "Software and digital transformation exposure."},
+    code: {"name": info.get("name", code),
+           "sector": _SECTOR_ALIAS.get(info.get("sector", "General"), info.get("sector", "General")),
+           "description": info.get("description", "")}
+    for code, info in _CONFIG_TICKERS.items()
+} or {
+    "1120": {"name": "Al Rajhi Bank", "sector": "Banking", "description": ""},
+    "2010": {"name": "SABIC", "sector": "Materials", "description": ""},
+    "2222": {"name": "Saudi Aramco", "sector": "Energy", "description": ""},
+    "7010": {"name": "STC", "sector": "Telecom", "description": ""},
 }
+
+# Evidence ageing: company items lose half their weight every HALF_LIFE_DAYS,
+# and items older than MAX_ITEM_AGE_DAYS are ignored, so a signal reflects
+# recent disclosures rather than the average of every headline since 2022.
+HALF_LIFE_DAYS = 3.0
+MAX_ITEM_AGE_DAYS = 30
 
 
 SECTOR_SENSITIVITY = {
@@ -190,8 +206,8 @@ def detect_macro_events(text: str) -> List[str]:
 
 
 def simple_text_score(text: str) -> float:
-    t = (text or "").lower()
-    words = t.split()
+    import re
+    words = re.findall(r"[a-z]+", (text or "").lower())
     pos = sum(1 for w in words if w in POS_WORDS)
     neg = sum(1 for w in words if w in NEG_WORDS)
     total = max(pos + neg, 1)
@@ -230,21 +246,54 @@ def _latest_company_date(df: pd.DataFrame) -> Optional[str]:
     return None
 
 
-def company_score(df: pd.DataFrame) -> float:
+def _item_time(df: pd.DataFrame) -> pd.Series:
+    for c in ["published_at", "datetime", "created_at", "date"]:
+        if c in df.columns:
+            t = pd.to_datetime(df[c], errors="coerce", utc=True)
+            return t.dt.tz_convert(None)
+    return pd.Series(pd.NaT, index=df.index)
+
+
+def company_evidence(df: pd.DataFrame, as_of: Optional[pd.Timestamp]) -> Dict[str, Any]:
+    """Recency-weighted tone of a company's items up to the as-of date.
+
+    Only items published on or before the as-of date count (no look-ahead).
+    Weight halves every HALF_LIFE_DAYS; items older than MAX_ITEM_AGE_DAYS are
+    dropped. `fresh` is True when an item is from the last trading day or two;
+    otherwise the score rests on an earlier-dated item and says so.
+    """
+    empty = {"score": 0.0, "items_in_window": 0, "fresh": False, "newest_age_days": None, "used": pd.DataFrame()}
     if df.empty:
-        return 0.0
-
-    scores = []
-    for _, row in df.iterrows():
+        return empty
+    ref = as_of if as_of is not None else pd.Timestamp.utcnow().tz_localize(None)
+    ref = pd.Timestamp(ref).normalize() + pd.Timedelta(days=1)  # include items of the as-of day
+    t = _item_time(df)
+    age = (ref - t).dt.total_seconds() / 86400.0
+    keep = t.notna() & (age >= 0) & (age <= MAX_ITEM_AGE_DAYS)
+    use = df[keep].copy()
+    if use.empty:
+        return empty
+    use["_age"] = age[keep]
+    scores, weights = [], []
+    for _, row in use.iterrows():
         title = str(row.get("title") or row.get("headline") or row.get("text") or "")
-        score = simple_text_score(title)
+        sc = simple_text_score(title)
         if str(row.get("item_type", "")).lower() == "announcement":
-            score *= 1.2
-        scores.append(score)
+            sc *= 1.2
+        scores.append(sc)
+        weights.append(0.5 ** (row["_age"] / HALF_LIFE_DAYS))
+    w = pd.Series(weights)
+    score = float((pd.Series(scores) * w).sum() / max(w.sum(), 1e-9))
+    # Shrink towards zero when all evidence is old: the total weight of one
+    # same-day item is ~1, a 9-day-old item contributes ~0.1.
+    score *= float(min(1.0, w.sum()))
+    newest = float(use["_age"].min())
+    return {"score": max(-1.0, min(1.0, score)), "items_in_window": int(len(use)),
+            "fresh": newest <= 2.0, "newest_age_days": round(newest, 1), "used": use}
 
-    if not scores:
-        return 0.0
-    return float(max(-1.0, min(1.0, float(pd.Series(scores).mean()))))
+
+def company_score(df: pd.DataFrame) -> float:
+    return company_evidence(df, None)["score"]
 
 
 def build_macro_regime(sector: str) -> Dict[str, Any]:
@@ -345,8 +394,15 @@ def ohlc_context(ticker: str, ohlc: pd.DataFrame) -> Dict[str, Any]:
     tdf["ret_5d"] = tdf["close"].pct_change(5)
     last = tdf.iloc[-1]
 
-    volatility = float(tdf["ret_1d"].tail(10).std()) if "ret_1d" in tdf.columns else 0.0
-    trend_score = float(max(-1.0, min(1.0, (_nz(last.get("ret_1d")) * 0.6 + _nz(last.get("ret_5d")) * 0.4) * 10)))
+    volatility = float(tdf["ret_1d"].tail(20).std())
+    if not np.isfinite(volatility) or volatility <= 0:
+        volatility = 0.0
+    # The validation study (Chapter 5) found short-term reversal to be the only
+    # price pattern with out-of-sample skill, so a large up-day scored against
+    # its own recent volatility points down, and vice versa. tanh keeps it in
+    # [-1, 1]; a 2-sigma day gives about -0.76.
+    z1 = _nz(last.get("ret_1d")) / volatility if volatility > 0 else 0.0
+    trend_score = float(-np.tanh(z1 / 2.0))
 
     return {
         "as_of": last["date"].date().isoformat() if pd.notna(last["date"]) else None,
@@ -355,6 +411,7 @@ def ohlc_context(ticker: str, ohlc: pd.DataFrame) -> Dict[str, Any]:
         "return_5d": _nz(last.get("ret_5d")),
         "volatility": volatility if not pd.isna(volatility) else 0.0,
         "trend_score": trend_score,
+        "price_rule": "short-term reversal, scaled by 20-day volatility",
         "used_as_fallback": False,
     }
 
@@ -379,12 +436,15 @@ def live_signal_for_ticker(ticker: str) -> Dict[str, Any]:
     ohlc = load_ohlc()
     news = load_news()
 
-    company_df = news[news["ticker"] == str(ticker)].copy() if not news.empty else pd.DataFrame()
+    all_company = news[news["ticker"] == str(ticker)].copy() if not news.empty else pd.DataFrame()
     macro = build_macro_regime(sector)
-    company = company_score(company_df)
     ohlc_ctx = ohlc_context(str(ticker), ohlc)
+    as_of = pd.Timestamp(ohlc_ctx["as_of"]) if ohlc_ctx["as_of"] else None
+    ev = company_evidence(all_company, as_of)
+    company = ev["score"]
+    company_df = ev["used"].drop(columns=["_age"], errors="ignore") if ev["items_in_window"] else pd.DataFrame()
 
-    has_company = not company_df.empty
+    has_company = ev["items_in_window"] > 0
     has_macro = abs(macro["score"]) > 0.01
     has_ohlc = ohlc_ctx["as_of"] is not None
 
@@ -402,7 +462,9 @@ def live_signal_for_ticker(ticker: str) -> Dict[str, Any]:
         fallback_active = True
         ohlc_ctx["used_as_fallback"] = True
     elif has_ohlc:
-        final_score = 1.00 * ohlc_ctx["trend_score"]
+        # Price alone gets a smaller weight: the reversal is real but does not
+        # cover trading costs on the long sample (thesis Section 5.2).
+        final_score = 0.60 * ohlc_ctx["trend_score"]
         driver = "ohlc_fallback"
         fallback_active = True
         ohlc_ctx["used_as_fallback"] = True
@@ -440,12 +502,14 @@ def live_signal_for_ticker(ticker: str) -> Dict[str, Any]:
     reason_summary = []
     if has_macro:
         reason_summary.append(f"Macro regime is {macro['bias'].lower()} for {sector.lower()} based on {', '.join(macro['events']) or 'recent macro news'}.")
-    if has_company:
-        reason_summary.append("Company-specific announcements/news contributed to the final score.")
+    if has_company and ev["fresh"]:
+        reason_summary.append("Fresh company announcements/news contributed to the final score.")
+    elif has_company:
+        reason_summary.append(f"No same-day company item; the newest is {ev['newest_age_days']} days old and is down-weighted.")
     if has_ohlc:
         reason_summary.append("OHLC technical context was used for confirmation or fallback.")
     if not has_company:
-        reason_summary.append("No fresh company-specific text was available.")
+        reason_summary.append(f"No company item in the last {MAX_ITEM_AGE_DAYS} days.")
     if not has_ohlc and not has_company and not has_macro:
         reason_summary.append("Ticker has not been fully onboarded yet.")
 
@@ -465,6 +529,10 @@ def live_signal_for_ticker(ticker: str) -> Dict[str, Any]:
         "macro_regime": macro,
         "company_evidence": {
             "company_score": company,
+            "items_in_window": ev["items_in_window"],
+            "fresh": ev["fresh"],
+            "newest_item_age_days": ev["newest_age_days"],
+            "half_life_days": HALF_LIFE_DAYS,
             "announcement_count": int((company_df["item_type"] == "announcement").sum()) if not company_df.empty else 0,
             "news_count": int((company_df["item_type"] == "news").sum()) if not company_df.empty else 0,
         },
