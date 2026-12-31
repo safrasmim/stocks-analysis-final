@@ -176,7 +176,7 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
               news_path=None, legacy_news_path=None, macro_path_legacy=None,
               n_folds: int = 5, embargo: int = 1, dead_zone: float = 0.0,
               min_rows_per_ticker: int = 250, power_reps: int = 50,
-              news_positive_control_on: bool = True) -> dict:
+              news_positive_control_on: bool = True, prototype_dataset_path=None) -> dict:
     t0 = time.time()
     prices = load_prices(prices_path)
     counts = prices.groupby("ticker").size()
@@ -304,6 +304,8 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
     if legacy is not None:
         integrity["legacy_label_agreement"] = leakage.legacy_label_agreement(
             legacy, make_returns(load_prices(prices_path)).rename(columns={"Date": "Date"}))
+    if prototype_dataset_path and Path(prototype_dataset_path).exists():
+        integrity["prototype_dataset"] = leakage.audit_prototype_dataset(pd.read_csv(prototype_dataset_path))
     report["integrity"] = integrity
 
     # 6. Robustness: sensitivity to design choices, statistical power, feature importance
@@ -470,6 +472,15 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "No real news supplied yet." if not has_news else
         "See price versus price+news rows with Diebold-Mariano and McNemar tests.",
         "Ablation compares price, news, and combined feature sets on identical folds.")
+    pd_audit = integ.get("prototype_dataset")
+    if pd_audit:
+        add("prototype_dataset", "Is the March prototype's training table safe to split at random?",
+            "fail" if pd_audit["flags"] else "pass",
+            (f"{pd_audit['rows']} rows on {pd_audit['stock_days']} stock-days. " +
+             ("; ".join(pd_audit["flags"]) + "." if pd_audit["flags"] else "No twins across the split and no "
+              "feature reproduces the label.")),
+            "The thesis results use a stock-day panel (one row per stock and day) with walk-forward folds, "
+            "so no stock-day can sit on both sides of a split.")
     pc = r.get("robustness", {}).get("news_positive_control")
     if pc:
         zero = next((x for x in pc if x["tone_accuracy"] == 0.5), None)

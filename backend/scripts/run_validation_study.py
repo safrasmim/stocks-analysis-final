@@ -83,7 +83,8 @@ def main():
     out = Path(a.out) if a.out else DATA_DIR / "validation"
     r = run_study(prices, out, opt("market_index.csv"), opt("macro_daily.csv"),
                   news, opt("raw_news_sample.csv"), opt("macro_indicators.csv"),
-                  dead_zone=a.dead_zone)
+                  dead_zone=a.dead_zone,
+                  prototype_dataset_path=opt("processed/real_training_data.csv"))
     r["data_sources"] = sources
     r["settings"] = {**r.get("settings", {}), "news_tz": a.news_tz, "source": "mubasher" if use_mub else "yahoo"}
     (out / "validity_report.json").write_text(json.dumps(r, indent=2, default=str))

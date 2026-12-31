@@ -144,6 +144,22 @@ def test_event_study_recovers_injected_effect():
     assert abs(row["next"]["mean"] - 0.01) < 0.005 and row["next"]["p"] < 0.01
     assert row["pre"]["p"] > 0.01     # nothing before the item was public
 
+
+def test_prototype_dataset_audit_flags_twins_and_label_feature():
+    from src.research.leakage import audit_prototype_dataset
+    rng = np.random.default_rng(5)
+    days = pd.bdate_range("2025-09-01", periods=60)
+    rows = []
+    for t in ("1120", "2010"):
+        for d in days:
+            o, c = 100.0, 100 + rng.normal(0, 1)
+            for _ in range(rng.integers(1, 4)):        # one to three items per stock-day
+                rows.append({"ticker": t, "date": d, "label": int(c > o),
+                             "body_strength": (c - o) / 2.0, "vol_surge": rng.random()})
+    a = audit_prototype_dataset(pd.DataFrame(rows))
+    assert a["random_split"]["test_rows_with_same_stock_day_in_train"] > 0.3
+    assert a["label_written_into_feature"] and len(a["flags"]) == 3
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

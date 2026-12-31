@@ -89,3 +89,65 @@ def legacy_label_agreement(news: pd.DataFrame, panel: pd.DataFrame,
             "meaning": ("stored labels match real next-day moves no better than a coin flip; "
                         "they were not derived from the market") if nxt <= 0.55 else
                        "stored labels agree with real price moves"}
+
+
+def audit_prototype_dataset(df: pd.DataFrame, test_frac: float = 0.2, seed: int = 42) -> dict:
+    """
+    Audit the March prototype's training table (scripts/build_training_from_ohlc.py,
+    data/processed/real_training_data.csv) as scripts/train_all_models.py uses it.
+
+    1. Twins across the split.  Several news items on one stock-day become several
+       rows with the same label and the same price features.  A random split puts
+       some in training and some in testing, so the model is tested on days it saw.
+    2. Label written into a feature.  With the 'same_day' label (close above open)
+       the feature body_strength = (close - open) / (high - low) has the label's sign.
+    3. Chronology.  Under a random split most test rows are older than the newest
+       training row.
+    """
+    from sklearn.model_selection import train_test_split
+
+    d = df.copy()
+    d["ticker"] = d["ticker"].astype(str)
+    d["date"] = pd.to_datetime(d["date"]).dt.normalize()
+    key = d["ticker"] + "|" + d["date"].dt.strftime("%Y-%m-%d")
+    sizes = key.map(key.value_counts())
+    out = {"rows": int(len(d)), "stock_days": int(key.nunique()),
+           "rows_sharing_a_stock_day": float((sizes > 1).mean()),
+           "max_rows_per_stock_day": int(sizes.max()) if len(d) else 0}
+    if "label" in d and d["label"].nunique() == 2 and len(d) >= 10:
+        tr, te = train_test_split(d.assign(_k=key), test_size=test_frac, stratify=d["label"],
+                                  random_state=seed)
+        out["random_split"] = {
+            "test_rows": int(len(te)),
+            "test_rows_with_same_stock_day_in_train": float(te["_k"].isin(set(tr["_k"])).mean()),
+            "test_rows_older_than_newest_train_row": float((te["date"] < tr["date"].max()).mean()),
+        }
+        rule = {}
+        for col in ("body_strength", "intraday_vol", "vol_surge"):
+            if col in d:
+                x = pd.to_numeric(d[col], errors="coerce")
+                ok = x.notna()
+                if ok.sum() >= 10:
+                    sign_agree = float(((x[ok] > 0).astype(int) == d.loc[ok, "label"]).mean())
+                    med_agree = float(((x[ok] > x[ok].median()).astype(int) == d.loc[ok, "label"]).mean())
+                    rule[col] = max(sign_agree, 1 - sign_agree, med_agree, 1 - med_agree)
+        out["one_feature_rule_accuracy"] = rule
+        out["label_written_into_feature"] = bool(rule and max(rule.values()) > 0.95)
+        out["up_share"] = float(d["label"].mean())
+    flags = []
+    rs = out.get("random_split", {})
+    if rs.get("test_rows_with_same_stock_day_in_train", 0) > 0.05:
+        flags.append(f"{rs['test_rows_with_same_stock_day_in_train']:.0%} of random-split test rows share a "
+                     "stock-day, and so the label and price features, with a training row")
+    if out.get("label_written_into_feature"):
+        col = max(out["one_feature_rule_accuracy"], key=out["one_feature_rule_accuracy"].get)
+        flags.append(f"one feature ({col}) alone reproduces the label "
+                     f"{out['one_feature_rule_accuracy'][col]:.0%} of the time")
+    if rs.get("test_rows_older_than_newest_train_row", 0) > 0.5:
+        flags.append(f"{rs['test_rows_older_than_newest_train_row']:.0%} of test rows are older than the "
+                     "newest training row")
+    out["flags"] = flags
+    out["passed"] = not flags
+    out["meaning"] = ("March prototype training table: " + "; ".join(flags) + ".") if flags else \
+        "March prototype training table: no stock-day twins across a random split and no feature reproduces the label."
+    return out
