@@ -24,18 +24,19 @@ export default function ProductionPanel() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [apiKey, setApiKey] = useState('');
+  const [kind, setKind] = useState('live');
 
   const load = async () => {
     try {
       setHealth(await apiService.getProductionHealth());
       setReport(await apiService.getProductionReport());
-      setLedger(await apiService.getProductionLedger());
+      try { setLedger(await apiService.getProductionLedger(kind)); } catch { setLedger(null); }
       setError(null);
     } catch (e) {
       setError(e.response?.data?.detail || 'No production run yet. Run scripts/daily_pipeline.py on the server.');
     }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (retrain) => {
     setBusy(true);
@@ -117,12 +118,17 @@ export default function ProductionPanel() {
           </table>
         </section>
       )}
-      {tr && (
+      {(tr || kind === 'replay') && (
         <section>
-          <h3>Live track record (ledger)</h3>
-          <p className="vl-note">{tr.published} signals published, {tr.scored} scored over {tr.days} sessions.
-            {tr.scored ? ` Hit rate ${pct(tr.hit_rate)}, gross long-short ${fmt(tr.mean_daily_ls_bps_gross, 1)} bps a day.` : ' Outcomes appear the day after each signal.'}</p>
-          {tr.cumulative && tr.cumulative.length > 1 && (
+          <h3>{kind === 'live' ? 'Live track record (ledger)' : 'Replay without look-ahead (a backtest, kept separate)'}</h3>
+          <div className="dash-tabs" style={{ marginBottom: 8 }}>
+            <button className={kind === 'live' ? 'active' : ''} onClick={() => setKind('live')}>Live</button>
+            <button className={kind === 'replay' ? 'active' : ''} onClick={() => setKind('replay')}>Replay</button>
+          </div>
+          {!tr && <p className="vl-note">No replay yet. Run scripts/replay_ledger.py --start YYYY-MM-DD on the server.</p>}
+          {tr && <p className="vl-note">{tr.published} signals published, {tr.scored} scored over {tr.days} sessions.
+            {tr.scored ? ` Hit rate ${pct(tr.hit_rate)}, gross long-short ${fmt(tr.mean_daily_ls_bps_gross, 1)} bps a day before costs (a daily round trip costs about 20 bps).` : ' Outcomes appear the day after each signal.'}</p>}
+          {tr && tr.cumulative && tr.cumulative.length > 1 && (
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={tr.cumulative.map((x) => ({ date: x.date, value: x.cum_ls_return * 100 }))}>
                 <CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis unit="%" />

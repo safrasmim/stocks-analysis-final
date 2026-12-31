@@ -35,6 +35,11 @@ The ledger is the live track record and cannot be rebuilt from prices, so back i
 **Price limit warning**: a move beyond +/-10% usually means a split, rights issue or bad tick.
 Check the corporate action; if it is a bad tick, correct the source file and re-run.
 
+## Replay
+`python backend/scripts/replay_ledger.py --start 2025-03-01` rebuilds what the ledger would have recorded,
+training each model only on labels known before the scored day and refitting every 21 trading days. It is
+written to `replay_ledger.sqlite`, shown under Replay in the Production tab, and never mixed with the live ledger.
+
 ## Alerts
 Set `ALERT_WEBHOOK_URL` (https only) to post a short status message to Slack, Teams or a monitoring
 service whenever a run ends in `warn` or `block`. Alerts carry the status and failing steps only.

@@ -73,9 +73,14 @@ def signals():
 
 
 @router.get("/ledger")
-def ledger(limit: int = 500):
+def ledger(limit: int = 500, kind: str = "live"):
+    """kind=live: the append-only record of published signals.
+    kind=replay: the no-look-ahead replay from scripts/replay_ledger.py (a backtest, kept separate)."""
     from ..research.study import _clean
-    led = Ledger(PROD_DIR / "ledger.sqlite")
+    name = "replay_ledger.sqlite" if kind == "replay" else "ledger.sqlite"
+    if kind == "replay" and not (PROD_DIR / name).exists():
+        raise HTTPException(status_code=404, detail="No replay yet. Run scripts/replay_ledger.py --start YYYY-MM-DD.")
+    led = Ledger(PROD_DIR / name)
     df = led.frame().tail(limit)
     return _clean({"track_record": led.track_record(), "rows": df.to_dict("records")})
 

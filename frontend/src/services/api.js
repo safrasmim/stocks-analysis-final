@@ -60,7 +60,7 @@ const apiService = {
   // ── Production service ───────────────────────────────────────────────────
   getProductionHealth: ()         => api.get('/production/health'),
   getProductionReport: ()         => api.get('/production/report'),
-  getProductionLedger: ()         => api.get('/production/ledger'),
+  getProductionLedger: (kind='live') => api.get('/production/ledger', { params: { kind } }),
   runProduction: (retrain=false, apiKey='') =>
     api.post(`/production/run?retrain=${retrain}`, null,
              { timeout: 600000, headers: apiKey ? { 'X-API-Key': apiKey } : {} }),
