@@ -1,0 +1,6 @@
+{
+  "rule": "top 30 by median daily traded value over the last 250 trading days, at least 500 trading days of history",
+  "as_of": "2026-12-30",
+  "created": "2026-12-31T12:15:23+00:00",
+  "tickers": {}
+}
