@@ -19,7 +19,13 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
     data_dir = Path(data_dir)
     opt = lambda f: str(data_dir / f) if (data_dir / f).exists() else None
     mub = find_mubasher(data_dir)
-    use_mub = source == "mubasher" or (source == "auto" and mub["ohlc"] is not None)
+    # Mubasher prices are used only with enough history for walk-forward folds
+    # (the live OHLC feed often holds just a few months); otherwise Yahoo prices.
+    mub_long = False
+    if mub["ohlc"] is not None:
+        n = mubasher_ohlc_to_prices(mub["ohlc"]).groupby("ticker").size()
+        mub_long = bool((n >= 250).any())
+    use_mub = source == "mubasher" or (source == "auto" and mub_long)
     sources = {}
     if use_mub:
         if mub["ohlc"] is None:
@@ -42,9 +48,19 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
         prices = data_dir / "stock_prices_full.csv"
         if not prices.exists():
             prices = data_dir / "stock_prices.csv"
-        news = opt("news_real.csv")
         sources["prices"] = f"Yahoo daily prices ({prices.name})"
-        if news:
+        # Mubasher announcements are preferred to GDELT headlines when both exist:
+        # they are company-specific and come from the exchange's own feed.
+        news = None
+        if mub["news"] is not None:
+            work = data_dir / "validation" / "_inputs"
+            work.mkdir(parents=True, exist_ok=True)
+            ev = mubasher_news_to_events(mub["news"], news_tz)
+            news = str(work / "news_tdwl.csv")
+            ev.to_csv(news, index=False)
+            sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"
+        elif opt("news_real.csv"):
+            news = opt("news_real.csv")
             sources["news"] = "GDELT headlines (data/news_real.csv)"
     if opt("market_index.csv"):
         sources["market"] = "TASI index (data/market_index.csv)"
