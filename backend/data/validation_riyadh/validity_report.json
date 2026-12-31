@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T10:24:27.761009+00:00",
+  "generated_at": "2026-12-31T10:41:58.087441+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -266,7 +266,7 @@
       "mcc": 0.09586027984509829,
       "f1_up": 0.5697278911564626,
       "brier": 0.2483804302362031,
-      "log_loss": 0.6899933018128805,
+      "log_loss": 0.6899933018128807,
       "auc": 0.5554527943258792,
       "model": "random_forest:price",
       "pesaran_timmermann": {
@@ -289,9 +289,9 @@
         "hi": 0.5723437499999998
       },
       "dm_vs_logistic_price": {
-        "stat": -1.428240326325581,
-        "p_value": 0.1532226971326205,
-        "mean_diff": -0.005882770250443098
+        "stat": -1.4282403263255792,
+        "p_value": 0.15322269713262116,
+        "mean_diff": -0.005882770250443092
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 162,
@@ -427,9 +427,9 @@
         "hi": 0.5732142857142857
       },
       "dm_vs_logistic_price": {
-        "stat": -1.6737218600791992,
-        "p_value": 0.0941852755105288,
-        "mean_diff": -0.006992348131555183
+        "stat": -1.6737218600792012,
+        "p_value": 0.09418527551052835,
+        "mean_diff": -0.006992348131555191
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 171,
@@ -679,7 +679,7 @@
       "balanced_accuracy": 0.5420201298618463,
       "mcc": 0.08509263681776848,
       "f1_up": 0.5782537067545305,
-      "brier": 0.24795528410045448,
+      "brier": 0.24795528410045442,
       "log_loss": 0.6890607536774365,
       "auc": 0.5527579696648851,
       "model": "random_forest:price+macro",
@@ -703,9 +703,9 @@
         "hi": 0.56875
       },
       "dm_vs_logistic_price": {
-        "stat": -1.6331149375096796,
-        "p_value": 0.10244482554005252,
-        "mean_diff": -0.006815318385887335
+        "stat": -1.63311493750968,
+        "p_value": 0.1024448255400523,
+        "mean_diff": -0.0068153183858873385
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 166,
@@ -841,9 +841,9 @@
         "hi": 0.5705580357142855
       },
       "dm_vs_logistic_price": {
-        "stat": -1.43948535692258,
-        "p_value": 0.15001305581131796,
-        "mean_diff": -0.005887956444333328
+        "stat": -1.4394853569225774,
+        "p_value": 0.15001305581131885,
+        "mean_diff": -0.0058879564443333155
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 161,
@@ -2487,9 +2487,9 @@
         "hi": 0.5116071428571428
       },
       "dm_vs_logistic_price": {
-        "stat": -0.42659946326461,
-        "p_value": 0.6696710887370054,
-        "mean_diff": -0.0019722708925403137
+        "stat": -0.4265994632646054,
+        "p_value": 0.669671088737009,
+        "mean_diff": -0.001972270892540292
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 249,
@@ -3411,7 +3411,7 @@
       "random_forest:price": {
         "n": 1120,
         "ece": 0.039621884075239984,
-        "prediction_range": 0.3453234589917586,
+        "prediction_range": 0.34532345899175865,
         "bins": [
           {
             "mean_predicted": 0.3834103284658635,
@@ -3434,7 +3434,7 @@
             "n": 112
           },
           {
-            "mean_predicted": 0.499220671080501,
+            "mean_predicted": 0.49922067108050083,
             "observed_up": 0.5357142857142857,
             "n": 112
           },
@@ -3459,7 +3459,7 @@
             "n": 112
           },
           {
-            "mean_predicted": 0.5967494337500288,
+            "mean_predicted": 0.5967494337500286,
             "observed_up": 0.5714285714285714,
             "n": 112
           }
@@ -4142,7 +4142,7 @@
       "id": "power",
       "question": "Could the study detect a real effect if one existed?",
       "status": "info",
-      "evidence": "A signal with correlation 0.15 to the forward excess return is detected in 88% of simulations (mean accuracy 0.537); weaker effects may go undetected. False-positive rate with no signal: 36%.",
+      "evidence": "A signal with correlation 0.15 to the forward excess return is detected in 88% of simulations (mean accuracy 0.537); weaker effects may go undetected. With no injected signal the price features alone pass in 36% of runs; this is a false-positive rate only if prices carry no signal, so a figure well above 5% means the real price pattern is being detected.",
       "how_the_app_answers": "Power simulation injects signals of known strength into the real price panel."
     },
     {
@@ -4209,12 +4209,46 @@
       "how_the_app_answers": "A market-model event study with the same timing rule separates the price reaction to news from the next-day return the forecasting models try to predict."
     }
   ],
-  "runtime_sec": 53.2,
+  "runtime_sec": 55.4,
   "data_sources": {
     "prices": "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)",
     "news": "Mubasher TDWL news and announcements, timestamps read as Asia/Riyadh (788 items)",
     "macro": "Brent, USD index, US 10y, VIX (data/macro_daily.csv)",
     "skipped_empty_files": "market_index.csv (1 rows)"
+  },
+  "news_clock_check": {
+    "n": 788,
+    "share_00_06_riyadh": 0.467,
+    "share_fri_sat": 0.003,
+    "share_in_trading_hours": 0.294,
+    "share_after_15_00_cutoff": 0.069,
+    "hour_histogram_riyadh": {
+      "0": 44,
+      "1": 23,
+      "2": 5,
+      "3": 8,
+      "4": 23,
+      "5": 265,
+      "6": 83,
+      "7": 26,
+      "8": 12,
+      "9": 12,
+      "10": 8,
+      "11": 14,
+      "12": 132,
+      "13": 53,
+      "14": 26,
+      "15": 21,
+      "16": 13,
+      "17": 6,
+      "18": 3,
+      "19": 2,
+      "20": 4,
+      "21": 1,
+      "22": 1,
+      "23": 3
+    },
+    "meaning": "Under a correct time-zone reading few items fall between 00:00 and 06:00 Riyadh or on Friday and Saturday. Compare this block between runs with different --news-tz values."
   },
   "settings": {
     "news_tz": "Asia/Riyadh",
