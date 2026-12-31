@@ -778,3 +778,53 @@ async def predict_live_ticker_signal_v2(request):
         "macro_regime": agg.macro_regime, "explanation": agg.explanation,
         "top_drivers": agg.top_drivers, "components": agg.components, "items": pred_rows,
     }
+# ══════════════════════════════════════════════════════════════════════════════
+# Research / validity endpoints
+# Serve the leakage-safe study produced by scripts/run_validation_study.py so
+# the dashboard and the thesis report the same numbers.
+# ══════════════════════════════════════════════════════════════════════════════
+VALIDATION_REPORT = DATA_DIR / "validation" / "validity_report.json"
+
+
+def _load_validation_report() -> Dict[str, Any]:
+    if not VALIDATION_REPORT.exists():
+        raise HTTPException(status_code=404,
+                            detail="No validity report yet. Run: python scripts/run_validation_study.py")
+    with open(VALIDATION_REPORT, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.get("/research/report", tags=["Research"])
+async def research_report():
+    """Full validity report: data audit, folds, results, integrity tests, examiner questions."""
+    r = _load_validation_report()
+    for m in r.get("results", []):
+        m.pop("cost_sweep_daily", None)
+    return r
+
+
+@app.get("/research/questions", tags=["Research"])
+async def research_questions():
+    """The examiner questions with pass / warn / fail / open status and evidence."""
+    r = _load_validation_report()
+    return {"generated_at": r.get("generated_at"), "questions": r.get("examiner_questions", [])}
+
+
+@app.get("/research/data-audit", tags=["Research"])
+async def research_data_audit():
+    return {"datasets": _load_validation_report().get("data_audit", [])}
+
+
+@app.post("/research/run", tags=["Research"])
+async def research_run(dead_zone: float = 0.0):
+    """Re-run the study on whatever real data files are present (takes seconds to minutes)."""
+    from .research.study import run_study
+    prices = DATA_DIR / "stock_prices_full.csv"
+    if not prices.exists():
+        prices = DATA_DIR / "stock_prices.csv"
+    opt = lambda f: str(DATA_DIR / f) if (DATA_DIR / f).exists() else None
+    r = run_study(prices, DATA_DIR / "validation", opt("market_index.csv"), opt("macro_daily.csv"),
+                  opt("news_real.csv"), opt("raw_news_sample.csv"), opt("macro_indicators.csv"),
+                  dead_zone=dead_zone)
+    return {"status": "ok", "runtime_sec": r["runtime_sec"],
+            "questions": [{k: q[k] for k in ("id", "status")} for q in r["examiner_questions"]]}

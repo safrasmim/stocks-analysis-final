@@ -1,0 +1,396 @@
+"""
+study.py
+End-to-end, leakage-safe study and validity report.
+
+    python -m src.research.study --prices data/stock_prices.csv \
+        [--market data/market_index.csv] [--macro data/macro_daily.csv] \
+        [--news data/news_real.csv] [--legacy-news data/raw_news_sample.csv]
+
+Writes data/validation/validity_report.json, which the API serves to the
+"Validity Lab" page.  Every number in the thesis results chapter should come
+from this file so that the text and the app can never disagree.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+import warnings
+from pathlib import Path
+from typing import Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+
+from . import alignment, backtest, baselines, data_audit, leakage, stats_tests
+from .features_price import PRICE_FEATURES, add_price_features, assert_no_lookahead
+from .labels import add_targets, make_returns
+from .metrics import classification_report
+from .news_features import NEWS_FEATURES, lexicon_features
+from .walkforward import check_folds, walk_forward_splits
+
+warnings.filterwarnings("ignore")
+
+MODEL_FACTORIES = {
+    "logistic": baselines.make_logit,
+    "random_forest": lambda: RandomForestClassifier(
+        n_estimators=300, max_depth=4, min_samples_leaf=50, max_features="sqrt",
+        n_jobs=-1, random_state=42),
+    "gradient_boosting": lambda: HistGradientBoostingClassifier(
+        max_depth=3, learning_rate=0.03, max_iter=200, min_samples_leaf=50,
+        l2_regularization=1.0, random_state=42),
+}
+
+
+# ── data assembly ──────────────────────────────────────────────────────────────
+def load_prices(path: Path) -> pd.DataFrame:
+    p = pd.read_csv(path)
+    p["ticker"] = p["ticker"].astype(str)
+    p["Date"] = pd.to_datetime(p["Date"]).dt.normalize()
+    return p
+
+
+def build_panel(prices: pd.DataFrame, market: Optional[pd.DataFrame] = None,
+                macro: Optional[pd.DataFrame] = None, news: Optional[pd.DataFrame] = None,
+                dead_zone: float = 0.0, macro_lag_days: int = 1, cutoff: str = "15:00"):
+    pf = add_price_features(prices)
+    rets = make_returns(prices)
+    panel = pf.merge(rets[["Date", "ticker", "ret", "fwd_ret"]], on=["Date", "ticker"], how="left")
+
+    mkt = None
+    if market is not None:
+        m = market.copy(); m["Date"] = pd.to_datetime(m["Date"]).dt.normalize()
+        m = m.sort_values("Date")
+        m["mkt_ret"] = m["Close"].pct_change()
+        m["mkt_fwd_ret"] = m["mkt_ret"].shift(-1)
+        mkt = m[["Date", "mkt_ret", "mkt_fwd_ret"]]
+        panel = panel.merge(mkt[["Date", "mkt_ret"]], on="Date", how="left")
+    panel = add_targets(panel, mkt, dead_zone=dead_zone)
+
+    macro_cols: List[str] = []
+    if macro is not None:
+        mc = macro.copy(); mc["date"] = pd.to_datetime(mc["date"]).dt.normalize()
+        macro_cols = [c for c in mc.columns if c not in ("date", "source", "release_date")
+                      and pd.api.types.is_numeric_dtype(mc[c])]
+        # Publication lag: a value dated d is only usable from d + lag.
+        mc["usable_from"] = mc["date"] + pd.tseries.offsets.BDay(macro_lag_days)
+        if "release_date" in mc.columns:
+            mc["usable_from"] = pd.to_datetime(mc["release_date"]).dt.normalize()
+        mc = mc.sort_values("usable_from")
+        panel = panel.sort_values("Date")
+        panel = pd.merge_asof(panel, mc[["usable_from", *macro_cols]], left_on="Date",
+                              right_on="usable_from", direction="backward").drop(columns="usable_from")
+
+    news_cols: List[str] = []
+    align_check = None
+    if news is not None and len(news):
+        n = news.copy(); n["ticker"] = n["ticker"].astype(str)
+        ts_col = "published_at" if "published_at" in n.columns else "date"
+        has_time = n[ts_col].astype(str).str.contains(r"\d{1,2}:\d{2}")
+        trading_days = sorted(panel["Date"].unique())
+        n["decision_day"] = alignment.assign_decision_day(n[ts_col], trading_days, cutoff, has_time)
+        n = n.dropna(subset=["decision_day"])
+        n = n.join(lexicon_features(n["text"]))
+        daily = alignment.aggregate_daily_news(n, NEWS_FEATURES)
+        daily = daily.rename(columns={"decision_day": "Date"})
+        news_cols = [*NEWS_FEATURES, "news_count"]
+        panel = panel.merge(daily, on=["ticker", "Date"], how="left")
+        panel["news_count"] = panel["news_count"].fillna(0)
+        panel[NEWS_FEATURES] = panel[NEWS_FEATURES].fillna(0)
+        # Every item must be published before the close of its decision day + cutoff.
+        local = alignment.to_riyadh(n[ts_col]).dt.tz_localize(None)
+        hh, mm = (int(x) for x in cutoff.split(":"))
+        limit = n["decision_day"] + pd.Timedelta(hours=hh, minutes=mm)
+        align_check = {"items": int(len(n)), "items_after_cutoff": int((local >= limit).sum()),
+                       "passed": bool((local >= limit).sum() == 0)}
+
+    panel = panel.sort_values(["Date", "ticker"]).reset_index(drop=True)
+    return panel, macro_cols, news_cols, align_check
+
+
+# ── evaluation ────────────────────────────────────────────────────────────────
+def _oos_predict(factory, X, y, folds):
+    p = np.full(len(y), np.nan)
+    for f in folds:
+        m = factory(); m.fit(X[f.train_idx], y[f.train_idx])
+        p[f.test_idx] = m.predict_proba(X[f.test_idx])[:, 1]
+    return p
+
+
+def _log_loss_vec(y, p):
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    return -(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+
+def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=None,
+              news_path=None, legacy_news_path=None, macro_path_legacy=None,
+              n_folds: int = 5, embargo: int = 1, dead_zone: float = 0.0,
+              min_rows_per_ticker: int = 250) -> dict:
+    t0 = time.time()
+    prices = load_prices(prices_path)
+    counts = prices.groupby("ticker").size()
+    dropped = counts[counts < min_rows_per_ticker].index.tolist()
+    prices = prices[~prices["ticker"].isin(dropped)]
+    market = pd.read_csv(market_path) if market_path else None
+    macro = pd.read_csv(macro_path) if macro_path else None
+    news = pd.read_csv(news_path) if news_path else None
+
+    report: Dict = {"generated_at": pd.Timestamp.utcnow().isoformat(),
+                    "config": {"n_folds": n_folds, "embargo_days": embargo, "dead_zone": dead_zone,
+                               "decision_cutoff_riyadh": "15:00", "target": "sign of next-day excess return",
+                               "tickers_dropped_short_history": dropped}}
+
+    # 1. Data audit
+    audits = [data_audit.audit_prices(prices).to_dict()]
+    if macro is not None:
+        audits.append(data_audit.audit_macro(macro).to_dict())
+    if macro_path_legacy and Path(macro_path_legacy).exists():
+        audits.append(data_audit.audit_macro(pd.read_csv(macro_path_legacy), "legacy macro (repo)").to_dict())
+    if news is not None:
+        audits.append(data_audit.audit_news(news, "news").to_dict())
+    legacy = None
+    if legacy_news_path and Path(legacy_news_path).exists():
+        legacy = pd.read_csv(legacy_news_path)
+        audits.append(data_audit.audit_news(legacy, "legacy news (repo)").to_dict())
+    report["data_audit"] = audits
+
+    # 2. Panel
+    panel, macro_cols, news_cols, align_check = build_panel(prices, market, macro, news, dead_zone)
+    panel = panel[panel["keep"]].dropna(subset=PRICE_FEATURES[:4]).reset_index(drop=True)
+    report["panel"] = {"rows": int(len(panel)), "tickers": sorted(panel["ticker"].unique().tolist()),
+                       "start": str(panel["Date"].min())[:10], "end": str(panel["Date"].max())[:10],
+                       "up_share": float(panel["y"].mean()),
+                       "market_proxy": "TASI index" if market is not None else
+                                       "equal-weight mean of the universe"}
+
+    folds = walk_forward_splits(panel["Date"], n_folds=n_folds, embargo=embargo)
+    report["folds"] = [{"k": f.k, "train": f.train_days, "test": f.test_days,
+                        "n_train": int(len(f.train_idx)), "n_test": int(len(f.test_idx))} for f in folds]
+    test_idx = np.concatenate([f.test_idx for f in folds])
+    y = panel["y"].values
+
+    feature_sets = {"price": PRICE_FEATURES}
+    if macro_cols:
+        feature_sets["price+macro"] = PRICE_FEATURES + macro_cols
+    if news_cols:
+        feature_sets["news"] = news_cols
+        feature_sets["price+news"] = PRICE_FEATURES + news_cols
+        if macro_cols:
+            feature_sets["price+macro+news"] = PRICE_FEATURES + macro_cols + news_cols
+
+    # 3. Baselines
+    te = panel.iloc[test_idx]
+    preds: Dict[str, np.ndarray] = {}
+    base_p = {}
+    p = np.full(len(y), np.nan)
+    for f in folds:
+        p[f.test_idx] = baselines.majority(y[f.train_idx], len(f.test_idx))
+    base_p["majority"] = p
+    for name, fn in (("persistence", baselines.persistence), ("reversal", baselines.reversal),
+                     ("momentum_20", baselines.momentum)):
+        p = np.full(len(y), np.nan); p[test_idx] = fn(te)
+        base_p[name] = p
+    preds.update({f"baseline:{k}": v for k, v in base_p.items()})
+
+    # 4. Models x feature sets
+    for fs, cols in feature_sets.items():
+        X = panel[cols].replace([np.inf, -np.inf], np.nan).values.astype(float)
+        X = np.where(np.isnan(X), np.nanmedian(X, axis=0), X)
+        for mname, fac in MODEL_FACTORIES.items():
+            preds[f"{mname}:{fs}"] = _oos_predict(fac, X, y, folds)
+
+    n_trials = len(preds)
+    ref_key = "logistic:price"
+    results = []
+    yt = y[test_idx]
+    for key, p in preds.items():
+        pt = p[test_idx]
+        rep = classification_report(yt, pt)
+        yhat = (pt >= 0.5).astype(int)
+        rep["model"] = key
+        rep["pesaran_timmermann"] = stats_tests.pesaran_timmermann(yt, yhat)
+        rep["binomial"] = stats_tests.binomial_test(int((yhat == yt).sum()), len(yt))
+        rep["accuracy_ci"] = stats_tests.block_bootstrap_ci((yhat == yt).astype(float), block=20)
+        if key != ref_key and ref_key in preds:
+            rep["dm_vs_logistic_price"] = stats_tests.diebold_mariano(
+                _log_loss_vec(yt, pt), _log_loss_vec(yt, preds[ref_key][test_idx]))
+            rep["mcnemar_vs_logistic_price"] = stats_tests.mcnemar(
+                yt, yhat, (preds[ref_key][test_idx] >= 0.5).astype(int))
+        bt = te[["Date", "ticker", "fwd_excess"]].copy()
+        bt["pos"] = backtest.positions_from_proba(pt, "long_short", band=0.02)
+        b10 = backtest.run_backtest(bt, cost_bps=10)
+        rep["backtest_10bps"] = {k: v for k, v in b10.items() if k != "daily_net"}
+        rep["breakeven_cost_bps"] = backtest.breakeven_cost(bt)
+        rep["deflated_sharpe"] = stats_tests.deflated_sharpe(b10["daily_net"], n_trials)
+        rep["cost_sweep"] = backtest.cost_sweep(bt)
+        # Regime breakdown
+        tdf = te.assign(hit=(yhat == yt).astype(int))
+        tdf["year"] = tdf["Date"].dt.year
+        rep["by_year"] = tdf.groupby("year")["hit"].agg(["mean", "size"]).reset_index() \
+            .rename(columns={"mean": "accuracy", "size": "n"}).to_dict("records")
+        vol_med = tdf["vol_20"].median()
+        rep["by_volatility"] = {
+            "low_vol_accuracy": float(tdf.loc[tdf["vol_20"] <= vol_med, "hit"].mean()),
+            "high_vol_accuracy": float(tdf.loc[tdf["vol_20"] > vol_med, "hit"].mean())}
+        results.append(rep)
+    report["results"] = sorted(results, key=lambda r: -r["auc"] if np.isfinite(r["auc"]) else 0)
+    report["n_trials"] = n_trials
+
+    # 5. Leakage and integrity tests
+    Xp = panel[PRICE_FEATURES].replace([np.inf, -np.inf], np.nan).values.astype(float)
+    Xp = np.where(np.isnan(Xp), np.nanmedian(Xp, axis=0), Xp)
+    integrity = {
+        "folds_strictly_chronological": check_folds(folds, panel["Date"]),
+        "price_features_no_lookahead": assert_no_lookahead(prices),
+        "label_shuffle_placebo": leakage.label_shuffle_placebo(baselines.make_logit, Xp, y, folds),
+        "future_canary": leakage.future_canary(baselines.make_logit, Xp, y, panel["fwd_excess"].values, folds),
+        "feature_target_correlation": leakage.feature_target_corr(
+            panel, PRICE_FEATURES + macro_cols + news_cols),
+    }
+    if align_check is not None:
+        integrity["news_published_before_decision"] = align_check
+    if legacy is not None:
+        integrity["legacy_label_agreement"] = leakage.legacy_label_agreement(
+            legacy, make_returns(load_prices(prices_path)).rename(columns={"Date": "Date"}))
+    report["integrity"] = integrity
+    report["examiner_questions"] = examiner_questions(report, bool(news_cols), bool(macro_cols))
+    report["runtime_sec"] = round(time.time() - t0, 1)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "validity_report.json", "w", encoding="utf-8") as f:
+        json.dump(_clean(report), f, indent=2, default=str)
+    return report
+
+
+def _clean(o):
+    if isinstance(o, dict):
+        return {str(k): _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (np.floating, float)):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    return o
+
+
+# ── examiner questions ─────────────────────────────────────────────────────────
+def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
+    integ = r["integrity"]
+    res = {x["model"]: x for x in r["results"]}
+    best_model = max((x for x in r["results"] if not x["model"].startswith("baseline")),
+                     key=lambda x: x["auc"] or 0)
+    best_base = max((x for x in r["results"] if x["model"].startswith("baseline")),
+                    key=lambda x: x["accuracy"])
+    q = []
+
+    def add(qid, question, status, evidence, response):
+        q.append({"id": qid, "question": question, "status": status,
+                  "evidence": evidence, "how_the_app_answers": response})
+
+    used = [a for a in r["data_audit"] if "legacy" not in a["name"]]
+    legacy = [a for a in r["data_audit"] if "legacy" in a["name"]]
+    fails = [a for a in used if a["status"] == "fail"]
+    add("data_real", "Is the data used for results real, sourced and dated?",
+        "fail" if fails else "pass",
+        "; ".join(f"{a['name']}: {', '.join(a['synthetic_flags'])}" for a in fails) or
+        "Datasets used for results (" + ", ".join(a["name"] for a in used) +
+        ") passed the provenance checks.",
+        "Data audit tab: provenance, date range, template-share and persistence tests per dataset. "
+        "Datasets that fail are excluded from headline results.")
+    if legacy:
+        lf = [a for a in legacy if a["status"] == "fail"]
+        add("legacy_data", "Were the earlier results built on synthetic data?",
+            "fail" if lf else "pass",
+            "; ".join(f"{a['name']}: {', '.join(a['synthetic_flags'])}" for a in lf) or
+            "Earlier datasets passed the provenance checks.",
+            "The earlier 82% accuracy came from template headlines whose labels were set by the "
+            "template's tone; the study reports it only as a cautionary example.")
+    if "legacy_label_agreement" in integ:
+        la = integ["legacy_label_agreement"]
+        add("legacy_labels", "Did the earlier labels come from actual price moves?",
+            "fail" if not la.get("passed") else "pass",
+            f"Stored labels of the earlier news dataset agree with the real next-day move on "
+            f"{la.get('agreement_next_day', float('nan')):.1%} of {la.get('matched')} matched rows "
+            f"(p = {la.get('p_value_next_day_vs_50pct', float('nan')):.2f} against 50%).",
+            "Labels are now computed only from prices: the sign of the next-day excess return "
+            "over the market, optionally with a dead zone.")
+    add("chronology", "Could the model have trained on the future?",
+        "pass" if integ["folds_strictly_chronological"]["passed"] and
+        integ["price_features_no_lookahead"]["passed"] else "fail",
+        f"{len(r['folds'])} expanding walk-forward folds with a {r['config']['embargo_days']}-day "
+        f"embargo; truncation test on price features "
+        f"{'passed' if integ['price_features_no_lookahead']['passed'] else 'failed'}.",
+        "Walk-forward splits replace the random 80/20 split; features are recomputed on truncated "
+        "history to prove no future value is used.")
+    if "news_published_before_decision" in integ:
+        a = integ["news_published_before_decision"]
+        add("news_timing", "Was every news item public before the prediction was made?",
+            "pass" if a["passed"] else "fail",
+            f"{a['items_after_cutoff']} of {a['items']} items fall after their decision cutoff.",
+            "News is mapped to the first trading day whose 15:00 Riyadh cutoff follows publication.")
+    else:
+        add("news_timing", "Was every news item public before the prediction was made?", "open",
+            "No timestamped real news supplied yet.",
+            "Run scripts/fetch_news_gdelt.py to collect timestamped headlines, then rerun the study.")
+    pl = integ["label_shuffle_placebo"]; ca = integ["future_canary"]
+    add("placebo", "Would the pipeline report skill on pure noise?",
+        "pass" if pl["passed"] else "fail",
+        f"Shuffled-label AUC {pl['auc_mean']:.3f}; injected future feature raises AUC to "
+        f"{ca['auc_with_future_feature']:.3f}, so leakage would be caught.",
+        "Placebo and canary tests run on every study.")
+    add("baselines", "Does the model beat simple benchmarks?",
+        "pass" if best_model["accuracy"] > best_base["accuracy"] and
+        best_model["pesaran_timmermann"]["p_value"] < 0.05 else "warn",
+        f"Best model {best_model['model']}: accuracy {best_model['accuracy']:.3f}, AUC "
+        f"{best_model['auc']:.3f}, Pesaran-Timmermann p = {best_model['pesaran_timmermann']['p_value']:.3f}. "
+        f"Best baseline {best_base['model']}: accuracy {best_base['accuracy']:.3f}.",
+        "Majority, persistence, reversal, momentum and price-only logistic baselines on identical folds.")
+    ds = best_model["deflated_sharpe"]
+    add("economic", "Is the signal useful after trading costs and multiple testing?",
+        "pass" if (best_model["backtest_10bps"]["net_sharpe"] or -1) > 0 and (ds.get("dsr") or 0) > 0.95
+        else "warn",
+        f"Net Sharpe at 10 bps {best_model['backtest_10bps']['net_sharpe']:.2f}; break-even cost "
+        f"{best_model['breakeven_cost_bps']:.1f} bps; deflated Sharpe probability "
+        f"{(ds.get('dsr') or float('nan')):.2f} across {r['n_trials']} configurations.",
+        "Cost sweep from 0 to 50 bps and the Deflated Sharpe Ratio for every configuration.")
+    add("regimes", "Does performance hold across years and volatility regimes?",
+        "info",
+        "By year: " + ", ".join(f"{int(x['year'])} {x['accuracy']:.3f}" for x in best_model["by_year"]),
+        "Per-year and high/low volatility breakdowns for every model.")
+    add("macro_value", "Do macro variables add information?",
+        "open" if not has_macro else "info",
+        "No real, release-dated macro series supplied yet." if not has_macro else
+        "See price versus price+macro rows with Diebold-Mariano tests.",
+        "Run scripts/fetch_macro_market.py for Brent, USD index, US yields and TASI; "
+        "values are lagged to their release date.")
+    add("news_value", "Does news add information beyond prices?",
+        "open" if not has_news else "info",
+        "No real news supplied yet." if not has_news else
+        "See price versus price+news rows with Diebold-Mariano and McNemar tests.",
+        "Ablation compares price, news, and combined feature sets on identical folds.")
+    return q
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    base = Path(__file__).resolve().parents[2]
+    ap.add_argument("--prices", default=str(base / "data" / "stock_prices.csv"))
+    ap.add_argument("--market"); ap.add_argument("--macro"); ap.add_argument("--news")
+    ap.add_argument("--legacy-news", default=str(base / "data" / "raw_news_sample.csv"))
+    ap.add_argument("--legacy-macro", default=str(base / "data" / "macro_indicators.csv"))
+    ap.add_argument("--out", default=str(base / "data" / "validation"))
+    ap.add_argument("--folds", type=int, default=5); ap.add_argument("--embargo", type=int, default=1)
+    ap.add_argument("--dead-zone", type=float, default=0.0)
+    a = ap.parse_args()
+    r = run_study(Path(a.prices), Path(a.out), a.market, a.macro, a.news, a.legacy_news,
+                  a.legacy_macro, a.folds, a.embargo, a.dead_zone)
+    print(json.dumps({q["id"]: q["status"] for q in r["examiner_questions"]}, indent=2))
+    print(f"Report written to {a.out}/validity_report.json in {r['runtime_sec']}s")
+
+
+if __name__ == "__main__":
+    main()

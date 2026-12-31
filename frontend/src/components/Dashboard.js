@@ -3,6 +3,8 @@ import apiService from '../services/api';
 import PredictionPanel from './PredictionPanel';
 import ModelComparison from './ModelComparison';
 import NewsSignalPanel from './NewsSignalPanel';
+import ValidityLab from './ValidityLab';
+import './ValidityLab.css';
 import { TICKERS as FALLBACK_TICKERS, TICKER_MAP } from '../config/constants';
 import './Dashboard.css';
 
@@ -17,6 +19,7 @@ const Dashboard = () => {
   const [loading,          setLoading]           = useState(true);
   const [error,            setError]             = useState(null);
   const [activeTab,        setActiveTab]         = useState('news');
+  const [section,          setSection]           = useState('validity');
 
   useEffect(() => { fetchData(); }, []);
 
@@ -88,7 +91,7 @@ const Dashboard = () => {
 
         <section className="kpi-grid">
           <article className="kpi-card"><h4>Coverage</h4><p>{tickers.length} Saudi stocks</p></article>
-          <article className="kpi-card"><h4>Top Accuracy</h4><p>{(bestAcc * 100).toFixed(1)}%</p></article>
+          <article className="kpi-card"><h4>Demo accuracy (random split)</h4><p>{(bestAcc * 100).toFixed(1)}%</p></article>
           <article className="kpi-card">
             <h4>Today's Signals</h4>
             <p>🟢 {bullishCnt} Bullish · 🔴 {bearishCnt} Bearish</p>
@@ -117,6 +120,16 @@ const Dashboard = () => {
           </section>
         )}
 
+        <nav className="dash-tabs">
+          <button className={section === 'validity' ? 'active' : ''} onClick={() => setSection('validity')}>Validity Lab</button>
+          <button className={section === 'live' ? 'active' : ''} onClick={() => setSection('live')}>Live signal demo</button>
+        </nav>
+
+        {section === 'validity' && (
+          <div className="card"><ValidityLab /></div>
+        )}
+
+        {section === 'live' && <>
         {info && (
           <section className="card company-card">
             <h3>{info.name}</h3>
@@ -139,9 +152,16 @@ const Dashboard = () => {
         {modelMetrics && (
           <section className="card">
             <h2>Model Benchmark Snapshot</h2>
+            <div className="legacy-warning">
+              These scores come from the training script's default stratified random split and raw
+              next-day direction labels. A random split lets the model see days from the future of each
+              test day, so these numbers are an upper bound, not an out-of-sample forecast. The Validity
+              Lab reports the leakage-safe, walk-forward results used in the thesis.
+            </div>
             <ModelComparison metrics={modelMetrics} />
           </section>
         )}
+        </>}
       </main>
 
       <footer className="dash-footer">

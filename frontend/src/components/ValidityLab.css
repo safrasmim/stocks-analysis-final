@@ -1,0 +1,29 @@
+.validity-lab h2 { margin: 0 0 .25rem; color: #1e293b; }
+.validity-lab h3 { margin: 1.75rem 0 .75rem; color: #334155; font-size: 1.05rem; }
+.vl-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.vl-header p { color: #64748b; margin: 0; max-width: 60ch; }
+.vl-run { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: .6rem 1.1rem; font-weight: 600; cursor: pointer; }
+.vl-run:disabled { opacity: .6; cursor: wait; }
+.vl-meta { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.vl-meta span { background: #f1f5f9; color: #334155; border-radius: 999px; padding: .25rem .75rem; font-size: .85rem; }
+.vl-questions { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .75rem; }
+.vl-q { border: 1px solid #e2e8f0; border-left-width: 4px; border-radius: 8px; padding: .75rem 1rem; background: #fff; }
+.vl-q-pass { border-left-color: #16a34a; } .vl-q-fail { border-left-color: #dc2626; }
+.vl-q-warn { border-left-color: #d97706; } .vl-q-open { border-left-color: #64748b; } .vl-q-info { border-left-color: #2563eb; }
+.vl-q-head { display: flex; gap: .5rem; align-items: center; }
+.vl-evidence { margin: .5rem 0 .25rem; color: #1e293b; font-size: .9rem; }
+.vl-answer { margin: 0; color: #64748b; font-size: .85rem; }
+.vl-badge { font-size: .72rem; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: .1rem .45rem; white-space: nowrap; }
+.vl-pass { background: #dcfce7; color: #166534; } .vl-fail { background: #fee2e2; color: #991b1b; }
+.vl-warn { background: #fef3c7; color: #92400e; } .vl-open { background: #e2e8f0; color: #334155; } .vl-info { background: #dbeafe; color: #1e40af; }
+.vl-scroll { overflow-x: auto; }
+.vl-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.vl-table th, .vl-table td { border-bottom: 1px solid #e2e8f0; padding: .45rem .5rem; text-align: left; vertical-align: top; }
+.vl-table th { background: #f8fafc; color: #475569; font-weight: 600; white-space: nowrap; }
+.vl-baseline td { background: #f8fafc; color: #475569; }
+.vl-sig { font-weight: 700; color: #166534; }
+.vl-note { color: #64748b; font-size: .8rem; margin-top: .5rem; }
+.dash-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.dash-tabs button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: .5rem 1rem; font-weight: 600; color: #334155; cursor: pointer; }
+.dash-tabs button.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+.legacy-warning { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 8px; padding: .6rem .9rem; font-size: .85rem; margin-bottom: .75rem; }

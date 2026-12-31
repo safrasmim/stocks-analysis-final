@@ -1,0 +1,86 @@
+"""
+Tests for the research framework.  Run:  python -m pytest tests  (or python tests/test_research.py)
+They check the properties an examiner would probe: alignment timing,
+chronological folds, no look-ahead, placebo behaviour, and that the full
+study runs with news and macro inputs.
+"""
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.research import alignment, stats_tests
+from src.research.features_price import assert_no_lookahead
+from src.research.study import run_study
+from src.research.walkforward import check_folds, walk_forward_splits
+
+
+def _prices(n=600, tickers=("A", "B", "C"), seed=1):
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range("2022-01-02", periods=n)
+    rows = []
+    for t in tickers:
+        c = 100 * np.exp(np.cumsum(rng.normal(0, 0.015, n)))
+        rows.append(pd.DataFrame({"Date": days, "Open": c, "High": c * 1.01, "Low": c * 0.99,
+                                  "Close": c, "Volume": rng.integers(1e5, 1e6, n), "ticker": t}))
+    return pd.concat(rows, ignore_index=True)
+
+
+def test_alignment_cutoff():
+    days = pd.to_datetime(["2024-03-03", "2024-03-04", "2024-03-05"])   # Sun, Mon, Tue
+    pub = pd.Series(pd.to_datetime(["2024-03-03 08:00", "2024-03-03 13:30",
+                                    "2024-03-02 09:00"]).tz_localize("UTC"))
+    # 08:00 UTC = 11:00 Riyadh, before cutoff -> same day; 13:30 UTC = 16:30 -> next day;
+    # Saturday -> Sunday.
+    d = alignment.assign_decision_day(pub, days)
+    assert list(d.dt.strftime("%Y-%m-%d")) == ["2024-03-03", "2024-03-04", "2024-03-03"]
+
+
+def test_folds_chronological():
+    dates = pd.Series(pd.bdate_range("2022-01-01", periods=500).repeat(3))
+    folds = walk_forward_splits(dates, n_folds=4, embargo=2)
+    assert check_folds(folds, dates)["passed"]
+
+
+def test_no_lookahead():
+    assert assert_no_lookahead(_prices(300))["passed"]
+
+
+def test_pesaran_timmermann_random():
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 2000); x = rng.integers(0, 2, 2000)
+    assert stats_tests.pesaran_timmermann(y, x)["p_value"] > 0.01
+
+
+def test_full_study_with_news_and_macro():
+    p = _prices()
+    days = sorted(p["Date"].unique())
+    rng = np.random.default_rng(2)
+    news = pd.DataFrame({
+        "ticker": rng.choice(["A", "B", "C"], 400),
+        "published_at": [pd.Timestamp(days[i]) + pd.Timedelta(hours=int(h))
+                         for i, h in zip(rng.integers(0, len(days) - 2, 400), rng.integers(0, 23, 400))],
+        "text": rng.choice(["Company profit jumps on record growth", "Company shares fall after loss warning",
+                            "Oil prices rise as OPEC cuts output"], 400),
+        "source": "test", "url": [f"u{i}" for i in range(400)]})
+    macro = pd.DataFrame({"date": days, "brent_ret_1": rng.normal(0, 0.02, len(days)), "source": "test"})
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        p.to_csv(d / "p.csv", index=False); news.to_csv(d / "n.csv", index=False)
+        macro.to_csv(d / "m.csv", index=False)
+        r = run_study(d / "p.csv", d / "out", macro_path=d / "m.csv", news_path=d / "n.csv",
+                      n_folds=3, min_rows_per_ticker=100)
+    assert r["integrity"]["news_published_before_decision"]["passed"]
+    assert r["integrity"]["label_shuffle_placebo"]["passed"]
+    assert r["integrity"]["future_canary"]["passed"]
+    models = {x["model"] for x in r["results"]}
+    assert "logistic:price+macro+news" in models
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn(); print("ok", name)

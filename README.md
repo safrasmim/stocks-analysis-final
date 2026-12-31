@@ -1,0 +1,63 @@
+# Tadawul stock movement prediction: news, macro and prices
+
+MSc project, M I M Safras (248270E), University of Moratuwa.
+
+The system predicts the next-day direction of Tadawul stocks relative to the
+market, using price history, daily macro and market series, and timestamped
+financial news.  Its central design goal is that every reported number
+survives the questions an examiner would ask: real data, labels from prices,
+strictly chronological evaluation, news that was public before the decision,
+strong baselines, significance tests, and net-of-cost economic value.
+
+## Quick start
+
+```bash
+cd backend
+pip install -r requirements.txt
+python scripts/run_validation_study.py --fetch   # downloads real data, runs the study
+uvicorn src.app:app --reload                     # API on :8000
+cd ../frontend && npm install && npm start       # dashboard on :3000
+```
+
+Without `--fetch` the study runs on whatever data is already in `backend/data`.
+
+## Validity Lab
+
+`backend/src/research/` is a leakage-safe evaluation framework:
+
+| Module | Examiner question it answers |
+| --- | --- |
+| `data_audit.py` | Is the data real, sourced and dated? (template-share and persistence tests) |
+| `alignment.py` | Was each news item public before the 15:00 Riyadh decision cutoff? |
+| `labels.py` | Is the target the next-day excess return over the market, from prices only? |
+| `features_price.py` | Do features use only past data? (truncation test) |
+| `walkforward.py` | Is every test fold strictly after its training data, with an embargo? |
+| `baselines.py` | Does the model beat majority, persistence, reversal, momentum and a price-only logit? |
+| `metrics.py` | Balanced accuracy, MCC, AUC, Brier and log loss, not accuracy alone |
+| `stats_tests.py` | Pesaran-Timmermann, Diebold-Mariano, McNemar, block bootstrap, Deflated Sharpe |
+| `backtest.py` | Net-of-cost Sharpe, cost sweep and break-even cost |
+| `leakage.py` | Label-shuffle placebo, future-feature canary, legacy label agreement |
+| `study.py` | Runs everything and writes `data/validation/validity_report.json` |
+
+The dashboard's **Validity Lab** tab and the `/research/*` API endpoints read
+that report, so the app and the thesis always show the same numbers.
+
+Tests: `python tests/test_research.py`
+
+## Data sources
+
+* Prices and TASI: Yahoo Finance (`scripts/fetch_macro_market.py`)
+* Macro and market: Brent, US dollar index, US 10-year yield, VIX, each lagged
+  one business day so a Riyadh decision only sees the previous US close
+* News: GDELT 2.0 DOC API headlines with first-seen timestamps
+  (`scripts/fetch_news_gdelt.py`)
+
+## Note on the earlier prototype
+
+`scripts/generate_sample_data.py` and `scripts/scrape_macro_data.py` produce
+synthetic template headlines and random macro values.  The earlier 82%
+accuracy was measured on those templates, whose labels were set by each
+template's tone, with a random 80/20 split and an LDA model fitted on all rows.
+The Validity Lab shows that those labels agree with real next-day price moves
+only about as often as a coin flip.  The prototype is kept as the "headline
+demo" tab and as a cautionary example in the thesis, not as a result.

@@ -52,6 +52,10 @@ const apiService = {
   // ── Broadcast (existing) ──────────────────────────────────────────────────
   broadcast: (headline) =>
     api.post('/predict/broadcast', { headline }),
+
+  // ── Research / Validity Lab ───────────────────────────────────────────────
+  getResearchReport: ()            => api.get('/research/report'),
+  runResearchStudy:  (dead_zone=0) => api.post(`/research/run?dead_zone=${dead_zone}`, null, { timeout: 600000 }),
 };
 
 export default apiService;
