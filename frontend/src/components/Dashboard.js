@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import apiService from '../services/api';
 import PredictionPanel from './PredictionPanel';
 import ModelComparison from './ModelComparison';
@@ -17,6 +17,7 @@ const Dashboard = () => {
   const [tickerMap,        setTickerMap]         = useState(TICKER_MAP);
   const [selectedTicker,   setTicker]            = useState('1120');
   const [modelMetrics,     setMetrics]           = useState(null);
+  const [walkForward,      setWalkForward]       = useState(null);
   const [portfolioSignals, setPortfolioSignals]  = useState({});
   const [loading,          setLoading]           = useState(true);
   const [error,            setError]             = useState(null);
@@ -37,6 +38,13 @@ const Dashboard = () => {
       const m = await apiService.getModelMetrics();
       setMetrics(m?.models || m?.metrics || m);
       try {
+        const rep = await apiService.getResearchReport();
+        const rows = rep?.results || [];
+        const pick = (name) => rows.find((r) => r.model === name);
+        const lp = pick('logistic:price'); const mj = pick('baseline:majority');
+        if (lp && mj) setWalkForward({ acc: lp.accuracy, majority: mj.accuracy, auc: lp.auc });
+      } catch { /* report not generated yet */ }
+      try {
         const sigs = await apiService.getPortfolioSignals(1);
         setPortfolioSignals(sigs || {});
       } catch { /* non-fatal */ }
@@ -50,14 +58,6 @@ const Dashboard = () => {
 
   const info = tickerMap[selectedTicker];
 
-  const metricRows = useMemo(() => {
-    if (!modelMetrics) return [];
-    return Array.isArray(modelMetrics)
-      ? modelMetrics
-      : Object.entries(modelMetrics).map(([model, stats]) => ({ model, ...stats }));
-  }, [modelMetrics]);
-
-  const bestAcc    = metricRows.reduce((acc, m) => Math.max(acc, m.accuracy || 0), 0);
   const bullishCnt = Object.values(portfolioSignals).filter((s) => s.signal === 'BULLISH').length;
   const bearishCnt = Object.values(portfolioSignals).filter((s) => s.signal === 'BEARISH').length;
 
@@ -72,9 +72,9 @@ const Dashboard = () => {
     <div className="dashboard">
       <header className="dash-header">
         <div>
-          <p className="eyebrow">MSc Thesis Prototype · Real-time Macroeconomic News Intelligence</p>
+          <p className="eyebrow">MSc thesis · Leakage-safe evaluation of news and macro signals on Tadawul</p>
           <h1>Stock Movement Prediction Studio</h1>
-          <p className="subtext">Predicting directional movement from financial headlines, sector context and macro indicators.</p>
+          <p className="subtext">Do financial news and macro indicators predict next-day moves? Every result here is checked for look-ahead, trading costs and multiple testing.</p>
         </div>
         <div className="ticker-selector">
           <label htmlFor="ticker-select">Target Ticker</label>
@@ -93,7 +93,12 @@ const Dashboard = () => {
 
         <section className="kpi-grid">
           <article className="kpi-card"><h4>Coverage</h4><p>{tickers.length} Saudi stocks</p></article>
-          <article className="kpi-card"><h4>Demo accuracy (random split)</h4><p>{(bestAcc * 100).toFixed(1)}%</p></article>
+          <article className="kpi-card">
+            <h4>Walk-forward accuracy (price model)</h4>
+            <p>{walkForward
+              ? `${(walkForward.acc * 100).toFixed(1)}% vs ${(walkForward.majority * 100).toFixed(1)}% majority`
+              : 'Run the Validity Lab study'}</p>
+          </article>
           <article className="kpi-card">
             <h4>Today's Signals</h4>
             <p>🟢 {bullishCnt} Bullish · 🔴 {bearishCnt} Bearish</p>
@@ -168,8 +173,10 @@ const Dashboard = () => {
         </section>
 
         {modelMetrics && (
-          <section className="card">
-            <h2>Model Benchmark Snapshot</h2>
+          <details className="card">
+            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+              Prototype scores from a random split (not out-of-sample)
+            </summary>
             <div className="legacy-warning">
               These scores come from the training script's default stratified random split and raw
               next-day direction labels. A random split lets the model see days from the future of each
@@ -177,7 +184,7 @@ const Dashboard = () => {
               Lab reports the leakage-safe, walk-forward results used in the thesis.
             </div>
             <ModelComparison metrics={modelMetrics} />
-          </section>
+          </details>
         )}
         </>}
       </main>

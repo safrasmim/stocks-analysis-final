@@ -670,8 +670,12 @@ async def run_tdwl_backfill(request: BackfillRequest):
 
 
 # ── POST /ingestion/tdwl/today ────────────────────────────────────────────────
-# @app.post("/ingestion/tdwl/today", response_model=IngestionRunResponse, tags=["Ingestion"])
-async def run_tdwl_today(request):
+class TodayRequest(BaseModel):
+    tickers: Optional[List[str]] = None
+
+
+@app.post("/ingestion/tdwl/today", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
+def run_tdwl_today(request: TodayRequest = TodayRequest()):
     """Fetch today only (midnight to now). Call every 15 min during trading hours."""
     from src.ingestion.mubasher_tdwl import (
         MubasherRequestConfig, REQUEST_TYPE_ANNOUNCEMENT, REQUEST_TYPE_NEWS,
@@ -702,7 +706,7 @@ async def run_tdwl_today(request):
 
 
 # ── GET /news/headlines/{ticker} ──────────────────────────────────────────────
-# @app.get("/news/headlines/{ticker}", tags=["News"])
+@app.get("/news/headlines/{ticker}", tags=["News"])
 async def get_headlines(ticker: str, limit: int = 20, source: str = "both"):
     """Return recent headlines with category classification tags."""
     if ticker not in TICKERS:
@@ -721,7 +725,7 @@ async def get_headlines(ticker: str, limit: int = 20, source: str = "both"):
 
 
 # ── GET /news/portfolio/signals ───────────────────────────────────────────────
-# @app.get("/news/portfolio/signals", tags=["News"])
+@app.get("/news/portfolio/signals", tags=["News"])
 async def get_portfolio_signals(lookback_days: int = 1, model: str = "ensemble"):
     """Composite signals for all tickers — powers the dashboard portfolio strip."""
     if not predictor or not predictor.models_loaded():

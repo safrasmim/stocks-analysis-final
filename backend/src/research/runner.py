@@ -106,7 +106,11 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
                   opt("raw_news_sample.csv"), opt("macro_indicators.csv"), dead_zone=dead_zone,
                   prototype_dataset_path=opt("processed/real_training_data.csv"))
     if skipped:
-        sources["skipped_empty_files"] = ", ".join(dict.fromkeys(skipped))
+        if any(x.startswith("market_index.csv") for x in skipped):
+            sources["market"] = "TASI index unavailable (download empty); market proxy is the equal-weight mean of the stocks"
+        rest = [x for x in dict.fromkeys(skipped) if not x.startswith("market_index.csv")]
+        if rest:
+            sources["skipped_empty_files"] = ", ".join(rest)
     r["data_sources"] = sources
     if "clock" in locals():
         r["news_clock_check"] = clock

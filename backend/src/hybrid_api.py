@@ -140,7 +140,10 @@ def load_ticker_registry() -> Dict[str, Dict[str, Any]]:
     registry = dict(DEFAULT_TICKERS)
     overlay = _read_json(REGISTRY_FILE, {})
     for ticker, meta in overlay.items():
-        registry[str(ticker)] = {**registry.get(str(ticker), {}), **meta}
+        base = registry.get(str(ticker), {})
+        # Names and sectors of the configured universe win over the saved overlay,
+        # which may hold old labels (e.g. 4110 saved as Tawuniya; it is Batic).
+        registry[str(ticker)] = {**meta, **{k: v for k, v in base.items() if k in ("name", "sector", "description")}}
     return registry
 
 
@@ -148,7 +151,28 @@ def save_ticker_registry(registry: Dict[str, Dict[str, Any]]) -> None:
     REGISTRY_FILE.write_text(json.dumps(registry, indent=2), encoding="utf-8")
 
 
+_CACHE: Dict[str, Any] = {}
+
+
+def _cached(key: str, paths, build):
+    """Rebuild a loaded table only when one of its source files changes, so a
+    dashboard refresh does not re-read and re-adjust every price file for each
+    of a dozen stocks (that made the hybrid tab time out)."""
+    stamp = tuple((str(p), p.stat().st_mtime) if p.exists() else (str(p), None) for p in paths)
+    hit = _CACHE.get(key)
+    if hit and hit[0] == stamp:
+        return hit[1].copy()
+    val = build()
+    _CACHE[key] = (stamp, val)
+    return val.copy()
+
+
 def load_ohlc() -> pd.DataFrame:
+    return _cached("ohlc", [PROCESSED_DIR / "ohlc_tdwl.csv", DATA_DIR / "stock_prices_full.csv",
+                            DATA_DIR / "stock_prices.csv"], _load_ohlc_uncached)
+
+
+def _load_ohlc_uncached() -> pd.DataFrame:
     """Mubasher OHLC if present, otherwise the Yahoo price files, always with
     lower-case columns and a string ticker, so a fresh install without the
     Mubasher download still serves price-only signals instead of failing."""
@@ -172,6 +196,10 @@ def load_ohlc() -> pd.DataFrame:
 
 
 def load_news() -> pd.DataFrame:
+    return _cached("news", [INGESTED_DIR / "tdwl_news_announcements.parquet"], _load_news_uncached)
+
+
+def _load_news_uncached() -> pd.DataFrame:
     path = INGESTED_DIR / "tdwl_news_announcements.parquet"
     if not path.exists():
         return pd.DataFrame()

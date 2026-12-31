@@ -110,7 +110,7 @@ export default function HybridDashboard() {
         <Card
           title="Active Model"
           value={`${(activeModel.name || "xgboost").toUpperCase()}-${activeModel.feature_mode || "inline"}`}
-          sub={`Acc ${(100 * (activeModel.accuracy || 0)).toFixed(1)}% • AUC ${(activeModel.auc || 0).toFixed(2)}`}
+          sub={`Random-split Acc ${(100 * (activeModel.accuracy || 0)).toFixed(1)}% • not out-of-sample`}
         />
         <Card
           title="Signal State"
@@ -153,7 +153,7 @@ export default function HybridDashboard() {
       </div>
 
       <details style={styles.section}>
-        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Model Benchmark Snapshot</summary>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Prototype scores from a random split (not out-of-sample)</summary>
         <div style={{ marginTop: 12, background: "#fff", borderRadius: 14, padding: 16 }}>
           <table style={styles.table}>
             <thead>

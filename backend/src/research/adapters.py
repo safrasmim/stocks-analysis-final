@@ -19,6 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import pandas as pd
 
 
@@ -67,10 +68,11 @@ def adjust_corporate_actions(prices: pd.DataFrame, gap: float = CORPORATE_ACTION
     cand = []
     for tkr, g in prices.groupby("ticker", sort=False):
         g = g.sort_values("Date")
-        ratio = g["Open"] / g["Close"].shift(1)
-        for k, (i, r) in enumerate(ratio.items()):
-            if k >= skip_first_days and pd.notna(r) and r > 0 and abs(r - 1) > gap:
-                cand.append((tkr, pd.Timestamp(g.at[i, "Date"]), float(r)))
+        ratio = (g["Open"] / g["Close"].shift(1)).to_numpy()
+        hits = np.where((np.arange(len(g)) >= skip_first_days) & np.isfinite(ratio) & (ratio > 0)
+                        & (np.abs(ratio - 1) > gap))[0]
+        for k in hits:
+            cand.append((tkr, pd.Timestamp(g["Date"].iloc[k]), float(ratio[k])))
     per_day = pd.Series([d for _, d, _ in cand]).value_counts() if cand else pd.Series(dtype=int)
     bad_days = set(per_day[per_day >= market_wide].index)
     adjust = {(t, d): r for t, d, r in cand if d not in bad_days}
@@ -79,11 +81,11 @@ def adjust_corporate_actions(prices: pd.DataFrame, gap: float = CORPORATE_ACTION
     for tkr, g in prices.groupby("ticker", sort=False):
         g = g.sort_values("Date").copy()
         factor = pd.Series(1.0, index=g.index)
-        for i in g.index:
-            key = (tkr, pd.Timestamp(g.at[i, "Date"]))
-            if key in adjust:
-                factor.loc[g.index[g["Date"] < g.at[i, "Date"]]] *= adjust[key]
-                events.append({"ticker": tkr, "date": str(key[1].date()), "factor": round(adjust[key], 4)})
+        for (t2, day), r in adjust.items():
+            if t2 != tkr:
+                continue
+            factor.loc[g["Date"] < day] *= r
+            events.append({"ticker": tkr, "date": str(day.date()), "factor": round(r, 4)})
         for c in ("Open", "High", "Low", "Close"):
             g[c] = g[c] * factor
         g["Volume"] = g["Volume"] / factor

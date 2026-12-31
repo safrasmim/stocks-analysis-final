@@ -28,7 +28,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ohlc", default="data/processed/ohlc_tdwl.csv")
     ap.add_argument("--top", type=int, default=30)
-    ap.add_argument("--min-days", type=int, default=200,
+    ap.add_argument("--min-days", type=int, default=100,
                     help="trading days in the Mubasher file; the long price history comes from Yahoo")
     ap.add_argument("--lookback-days", type=int, default=250, help="window for the liquidity ranking")
     a = ap.parse_args()
