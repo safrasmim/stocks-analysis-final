@@ -27,7 +27,7 @@ from . import alignment, backtest, baselines, data_audit, event_study, leakage, 
 from .features_price import PRICE_FEATURES, add_price_features, assert_no_lookahead
 from .labels import add_targets, make_returns
 from .metrics import classification_report
-from .news_features import NEWS_FEATURES, lexicon_features
+from .news_features import FINBERT_FEATURES, NEWS_FEATURES, lexicon_features
 from .walkforward import check_folds, walk_forward_splits
 
 warnings.filterwarnings("ignore")
@@ -94,12 +94,17 @@ def build_panel(prices: pd.DataFrame, market: Optional[pd.DataFrame] = None,
         n["decision_day"] = alignment.assign_decision_day(n[ts_col], trading_days, cutoff, has_time)
         n = n.dropna(subset=["decision_day"])
         n = n.join(lexicon_features(n["text"]))
-        daily = alignment.aggregate_daily_news(n, NEWS_FEATURES)
+        # FinBERT scores, when scripts/score_news_finbert.py has been run, ride
+        # along as extra item columns and are aggregated the same way.
+        fb_cols = [c for c in FINBERT_FEATURES if c in n.columns]
+        daily = alignment.aggregate_daily_news(n, NEWS_FEATURES + fb_cols)
         daily = daily.rename(columns={"decision_day": "Date"})
         news_cols = [*NEWS_FEATURES, "news_count"]
         panel = panel.merge(daily, on=["ticker", "Date"], how="left")
         panel["news_count"] = panel["news_count"].fillna(0)
         panel[NEWS_FEATURES] = panel[NEWS_FEATURES].fillna(0)
+        if fb_cols:
+            panel[fb_cols] = panel[fb_cols].fillna(0)
         # Every item must be published before the close of its decision day + cutoff.
         local = alignment.to_riyadh(n[ts_col]).dt.tz_localize(None)
         hh, mm = (int(x) for x in cutoff.split(":"))
@@ -225,9 +230,15 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
     feature_sets = {"price": PRICE_FEATURES}
     if macro_cols:
         feature_sets["price+macro"] = PRICE_FEATURES + macro_cols
+    fb_cols = [c for c in FINBERT_FEATURES if c in panel.columns]
     if news_cols:
         feature_sets["news"] = news_cols
         feature_sets["price+news"] = PRICE_FEATURES + news_cols
+        if fb_cols:
+            # Robustness check: the same news scored by a finance language model
+            # instead of the word list, with the news count kept.
+            feature_sets["finbert"] = fb_cols + ["news_count"]
+            feature_sets["price+finbert"] = PRICE_FEATURES + fb_cols + ["news_count"]
         if macro_cols:
             feature_sets["price+macro+news"] = PRICE_FEATURES + macro_cols + news_cols
 
@@ -337,6 +348,10 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
     # 7. Event study of the real news, when supplied
     if news is not None and len(news):
         report["event_study"] = event_study.run_event_study(prices, news, market)
+    if news is not None and "fb_tone" in news.columns:
+        cov = float(news["fb_tone"].notna().mean())
+        model = news["fb_model"].dropna().iloc[0] if "fb_model" in news.columns and news["fb_model"].notna().any() else "FinBERT"
+        report["finbert_coverage"] = f"{model}, {cov:.0%} of {len(news)} items scored"
     report["examiner_questions"] = examiner_questions(report, bool(news_cols), bool(macro_cols))
     report["runtime_sec"] = round(time.time() - t0, 1)
 
@@ -482,6 +497,24 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "No real news supplied yet." if not has_news else
         "See price versus price+news rows with Diebold-Mariano and McNemar tests.",
         "Ablation compares price, news, and combined feature sets on identical folds.")
+    res = {x["model"]: x for x in r.get("results", [])}
+    fb = res.get("logistic:price+finbert")
+    base = res.get("logistic:price")
+    if has_news:
+        if fb and base:
+            dm = fb.get("dm_vs_logistic_price", {})
+            add("finbert", "Would a finance language model instead of a word list change the news result?",
+                "info",
+                f"Same news scored by FinBERT ({r.get('finbert_coverage', 'coverage not recorded')}): "
+                f"logistic price+FinBERT AUC {fb['auc']:.3f} against {base['auc']:.3f} for price alone; "
+                f"Diebold-Mariano p = {dm.get('p_value', float('nan')):.3f} "
+                f"({'worse' if dm.get('mean_diff', 0) > 0 else 'better'} log loss).",
+                "Run scripts/score_news_finbert.py once; the study then adds FinBERT feature sets "
+                "on the same folds and counts them in the multiple-testing correction.")
+        else:
+            add("finbert", "Would a finance language model instead of a word list change the news result?",
+                "open", "Not run: no FinBERT scores found (data/ingested/news_finbert.csv).",
+                "Run scripts/score_news_finbert.py once, then rerun the study.")
     mt = r.get("robustness", {}).get("multiple_testing")
     if mt:
         sig_raw = [x["model"] for x in mt["rows"] if x["p_raw"] < 0.05]

@@ -133,6 +133,25 @@ def mubasher_news_to_events(path, source_tz: str = "UTC") -> pd.DataFrame:
     return out.drop_duplicates(["ticker", "published_at", "text"]).reset_index(drop=True)
 
 
+def attach_finbert(events: pd.DataFrame, data_dir) -> pd.DataFrame:
+    """Add FinBERT scores from data/ingested/news_finbert.csv, matched on the
+    ticker and the item text (scripts/score_news_finbert.py writes the file)."""
+    import hashlib
+    path = Path(data_dir) / "ingested" / "news_finbert.csv"
+    if not path.exists() or events.empty:
+        return events
+    sc = pd.read_csv(path)
+    need = {"key", "fb_pos", "fb_neg", "fb_tone"}
+    if not need <= set(sc.columns):
+        return events
+    out = events.copy()
+    raw = out["ticker"].astype(str) + "|" + out["text"].astype(str).str.strip()
+    out["key"] = raw.map(lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest())
+    keep = ["key", "fb_pos", "fb_neg", "fb_tone"] + (["fb_model"] if "fb_model" in sc.columns else [])
+    out = out.merge(sc[keep].drop_duplicates("key"), on="key", how="left").drop(columns="key")
+    return out
+
+
 def news_clock_check(events: pd.DataFrame) -> dict:
     """Where the news timestamps fall on the Riyadh clock under the chosen reading.
 
