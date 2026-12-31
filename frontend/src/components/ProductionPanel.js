@@ -36,7 +36,7 @@ export default function ProductionPanel() {
       setError(e.response?.data?.detail || 'No production run yet. Run scripts/daily_pipeline.py on the server.');
     }
   };
-  useEffect(() => { load(); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [kind]);
 
   const run = async (retrain) => {
     setBusy(true);
