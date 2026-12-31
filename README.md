@@ -20,6 +20,8 @@ cd ../frontend && npm install && npm start       # dashboard on :3000
 ```
 
 Without `--fetch` the study runs on whatever data is already in `backend/data`.
+`python scripts/export_thesis_tables.py` then writes the results-chapter tables to
+`data/validation/thesis_tables.md`, so the thesis and the app show the same numbers.
 
 ### Using the live Mubasher TDWL data
 
