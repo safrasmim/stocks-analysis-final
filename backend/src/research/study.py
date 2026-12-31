@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 
-from . import alignment, backtest, baselines, data_audit, leakage, robustness, stats_tests
+from . import alignment, backtest, baselines, data_audit, event_study, leakage, robustness, stats_tests
 from .features_price import PRICE_FEATURES, add_price_features, assert_no_lookahead
 from .labels import add_targets, make_returns
 from .metrics import classification_report
@@ -109,6 +109,55 @@ def build_panel(prices: pd.DataFrame, market: Optional[pd.DataFrame] = None,
     return panel, macro_cols, news_cols, align_check
 
 
+# ── positive control for the news path ─────────────────────────────────────────
+def news_positive_control(prices: pd.DataFrame, market: Optional[pd.DataFrame], folds_fn,
+                          accuracies=(0.5, 0.55, 0.6), coverage: float = 0.3,
+                          seed: int = 7) -> List[dict]:
+    """
+    Feed the real pipeline synthetic news whose tone matches the next-day excess
+    move with a known probability, then measure what price+news adds over price.
+
+    accuracy 0.5 is a placebo for the news path: tone carries no information,
+    so any gain would reveal leakage in alignment or aggregation.  Higher
+    accuracies show the pipeline can find a genuine news effect of that size.
+    Items are stamped 11:00 Riyadh on the decision day, inside the session.
+    """
+    base, _, _, _ = build_panel(prices, market)
+    base = base[base["keep"]].dropna(subset=PRICE_FEATURES[:4] + ["fwd_excess"]).reset_index(drop=True)
+    rng = np.random.default_rng(seed)
+    out = []
+    for acc in accuracies:
+        pick = base.sample(frac=coverage, random_state=int(rng.integers(1e9)))
+        good = rng.random(len(pick)) < acc
+        up = (pick["fwd_excess"].values > 0) == good
+        texts = np.where(up, "Company reports strong profit growth and record dividend",
+                         "Company reports weak results, profit falls on impairment loss")
+        ts = (pick["Date"] + pd.Timedelta(hours=8)).dt.tz_localize("UTC")   # 11:00 Riyadh
+        news = pd.DataFrame({"ticker": pick["ticker"].values, "published_at": ts.values,
+                             "text": texts, "source": "synthetic"})
+        panel, _, news_cols, align = build_panel(prices, market, None, news)
+        panel = panel[panel["keep"]].dropna(subset=PRICE_FEATURES[:4]).reset_index(drop=True)
+        folds = folds_fn(panel["Date"])
+        test_idx = np.concatenate([f.test_idx for f in folds])
+        y = panel["y"].values
+        row = {"tone_accuracy": acc, "coverage": coverage, "items": int(len(news)),
+               "alignment_passed": bool(align and align["passed"])}
+        pv = {}
+        for name, cols in (("price", PRICE_FEATURES), ("price+news", PRICE_FEATURES + news_cols)):
+            X = panel[cols].replace([np.inf, -np.inf], np.nan).values.astype(float)
+            X = np.where(np.isnan(X), np.nanmedian(X, axis=0), X)
+            pv[name] = _oos_predict(baselines.make_logit, X, y, folds)[test_idx]
+            row[f"auc_{name}"] = classification_report(y[test_idx], pv[name])["auc"]
+        yt = y[test_idx]
+        row["auc_gain"] = row["auc_price+news"] - row["auc_price"]
+        row["dm_logloss"] = stats_tests.diebold_mariano(_log_loss_vec(yt, pv["price+news"]),
+                                                        _log_loss_vec(yt, pv["price"]))
+        row["clustered_p"] = stats_tests.clustered_directional_test(
+            yt, (pv["price+news"] >= 0.5).astype(int), panel["Date"].values[test_idx])["p_value"]
+        out.append(row)
+    return out
+
+
 # ── evaluation ────────────────────────────────────────────────────────────────
 def _oos_predict(factory, X, y, folds):
     p = np.full(len(y), np.nan)
@@ -126,7 +175,8 @@ def _log_loss_vec(y, p):
 def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=None,
               news_path=None, legacy_news_path=None, macro_path_legacy=None,
               n_folds: int = 5, embargo: int = 1, dead_zone: float = 0.0,
-              min_rows_per_ticker: int = 250, power_reps: int = 50) -> dict:
+              min_rows_per_ticker: int = 250, power_reps: int = 50,
+              news_positive_control_on: bool = True) -> dict:
     t0 = time.time()
     prices = load_prices(prices_path)
     counts = prices.groupby("ticker").size()
@@ -268,6 +318,13 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
         "importance_model": best_fs,
     }
     report["robustness"]["minimum_detectable"] = robustness.minimum_detectable(report["robustness"]["power"])
+    if news_positive_control_on:
+        report["robustness"]["news_positive_control"] = news_positive_control(
+            prices, market, lambda d: walk_forward_splits(d, n_folds=n_folds, embargo=embargo))
+
+    # 7. Event study of the real news, when supplied
+    if news is not None and len(news):
+        report["event_study"] = event_study.run_event_study(prices, news, market)
     report["examiner_questions"] = examiner_questions(report, bool(news_cols), bool(macro_cols))
     report["runtime_sec"] = round(time.time() - t0, 1)
 
@@ -413,6 +470,38 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "No real news supplied yet." if not has_news else
         "See price versus price+news rows with Diebold-Mariano and McNemar tests.",
         "Ablation compares price, news, and combined feature sets on identical folds.")
+    pc = r.get("robustness", {}).get("news_positive_control")
+    if pc:
+        zero = next((x for x in pc if x["tone_accuracy"] == 0.5), None)
+        found = [x for x in pc if x["tone_accuracy"] > 0.5 and (x["clustered_p"] or 1) < 0.05]
+        ok = zero is not None and abs(zero["auc_gain"]) < 0.01 and bool(found)
+        add("news_pipeline", "If news did carry information, would this pipeline find it?",
+            "pass" if ok else "warn",
+            (f"Synthetic news on {int(pc[0]['coverage'] * 100)}% of stock-days, fed through the real alignment "
+             f"and features: with uninformative tone the AUC gain is {zero['auc_gain']:+.3f}; "
+             + "; ".join(f"with tone matching the next-day move {int(x['tone_accuracy'] * 100)}% of the time "
+                         f"the AUC gain is {x['auc_gain']:+.3f} (clustered p = {x['clustered_p']:.3f})"
+                         for x in pc if x["tone_accuracy"] > 0.5)) if zero else "Not run.",
+            "A positive control: a null news result is only informative if the same pipeline detects "
+            "a planted effect and ignores an uninformative one.")
+    es = r.get("event_study")
+    if es and es.get("n_events"):
+        allr = next(x for x in es["table"] if x["group"] == "all")
+        d0, nx, pre = allr["day0_date_clustered"], allr["next_date_clustered"], allr["pre_date_clustered"]
+        f = lambda v: "n/a" if v is None else f"{v * 100:+.2f}%"
+        g = lambda v: "n/a" if v is None else f"{v:.3g}"
+        add("announcement_effect", "Do announcements move prices, and is anything left by the next day?",
+            "info",
+            f"{es['n_events']} stock-day events. Mean abnormal return on the day the item became public "
+            f"{f(d0['mean'])} (p = {g(d0['p'])}), the next day {f(nx['mean'])} (p = {g(nx['p'])}), "
+            f"the five days before {f(pre['mean'])} (p = {g(pre['p'])}); p-values average events "
+            "that share a date.",
+            "A market-model event study with the same timing rule separates the price reaction to "
+            "news from the next-day return the forecasting models try to predict.")
+    elif not has_news:
+        add("announcement_effect", "Do announcements move prices, and is anything left by the next day?",
+            "open", "No real news supplied yet.",
+            "Run the study with the Mubasher announcements or GDELT headlines to fill the event study.")
     return q
 
 

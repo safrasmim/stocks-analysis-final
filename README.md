@@ -60,6 +60,9 @@ results come only from the walk-forward study.
 | `robustness.py` | Do conclusions survive other design choices? Could a real effect be detected (power)? Which features matter, and is that stable? |
 | `backtest.py` | Net-of-cost Sharpe, cost sweep and break-even cost |
 | `leakage.py` | Label-shuffle placebo, future-feature canary, legacy label agreement |
+| `event_study.py` | Do announcements move prices on the day they become public, and is anything left for the next day? (market-model abnormal returns) |
+| `study.news_positive_control` | Would the pipeline find a real news effect? Synthetic news with known accuracy is fed through the real alignment |
+| `adapters.py` | Reads the live pipeline's Mubasher TDWL prices and announcements |
 | `study.py` | Runs everything and writes `data/validation/validity_report.json` |
 
 The dashboard's **Validity Lab** tab and the `/research/*` API endpoints read

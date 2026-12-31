@@ -121,6 +121,29 @@ def test_mubasher_adapters_and_timezone():
         d_ksa = alignment.assign_decision_day(as_ksa["published_at"], days).dt.strftime("%Y-%m-%d").iloc[0]
         assert (d_utc, d_ksa) == ("2024-03-04", "2024-03-03")
 
+
+def test_event_study_recovers_injected_effect():
+    from src.research.event_study import run_event_study
+    rng = np.random.default_rng(3)
+    days = pd.bdate_range("2022-01-02", periods=500)
+    rows, news = [], []
+    for t in ("A", "B", "C", "D"):
+        r = rng.normal(0, 0.01, len(days))
+        ev = rng.choice(np.arange(150, 490), 25, replace=False)
+        r[ev] += 0.03          # day-0 reaction
+        r[ev + 1] += 0.01      # one more day of drift
+        c = 100 * np.cumprod(1 + r)
+        rows.append(pd.DataFrame({"Date": days, "Close": c, "ticker": t}))
+        for i in ev:   # published 11:00 Riyadh on the event day
+            news.append({"ticker": t, "published_at": (days[i] + pd.Timedelta(hours=8)).tz_localize("UTC"),
+                         "text": "Board approves record dividend"})
+    out = run_event_study(pd.concat(rows, ignore_index=True), pd.DataFrame(news))
+    row = next(x for x in out["table"] if x["group"] == "all")
+    assert out["n_events"] >= 90
+    assert abs(row["day0"]["mean"] - 0.03) < 0.006 and row["day0"]["p"] < 1e-6
+    assert abs(row["next"]["mean"] - 0.01) < 0.005 and row["next"]["p"] < 0.01
+    assert row["pre"]["p"] > 0.01     # nothing before the item was public
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

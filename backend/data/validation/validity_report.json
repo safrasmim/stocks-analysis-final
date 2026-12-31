@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T04:21:47.447350+00:00",
+  "generated_at": "2026-12-31T04:43:11.534666+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -539,9 +539,9 @@
         "hi": 0.5461008230452674
       },
       "dm_vs_logistic_price": {
-        "stat": 0.41050578321425246,
-        "p_value": 0.6814349620113225,
-        "mean_diff": 0.00036433040377330895
+        "stat": 0.41050578321425024,
+        "p_value": 0.681434962011324,
+        "mean_diff": 0.00036433040377330695
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 128,
@@ -1545,7 +1545,54 @@
       "detection_rate": 0.94,
       "mean_accuracy": 0.5452510288065844,
       "mean_auc": 0.5534022715022295
-    }
+    },
+    "news_positive_control": [
+      {
+        "tone_accuracy": 0.5,
+        "coverage": 0.3,
+        "items": 1214,
+        "alignment_passed": true,
+        "auc_price": 0.5012515857502982,
+        "auc_price+news": 0.501457120767476,
+        "auc_gain": 0.00020553501717779366,
+        "dm_logloss": {
+          "stat": 1.3615808787652355,
+          "p_value": 0.17333019308187758,
+          "mean_diff": 0.0007202063213525443
+        },
+        "clustered_p": 0.6611312477530568
+      },
+      {
+        "tone_accuracy": 0.55,
+        "coverage": 0.3,
+        "items": 1214,
+        "alignment_passed": true,
+        "auc_price": 0.5012515857502982,
+        "auc_price+news": 0.5250793555728573,
+        "auc_gain": 0.023827769822559186,
+        "dm_logloss": {
+          "stat": -0.3585728856291527,
+          "p_value": 0.7199146337949944,
+          "mean_diff": -0.0004027001198979886
+        },
+        "clustered_p": 0.440034772802152
+      },
+      {
+        "tone_accuracy": 0.6,
+        "coverage": 0.3,
+        "items": 1214,
+        "alignment_passed": true,
+        "auc_price": 0.5012515857502982,
+        "auc_price+news": 0.544415300516696,
+        "auc_gain": 0.0431637147663978,
+        "dm_logloss": {
+          "stat": -1.7927023095638723,
+          "p_value": 0.07302053704059253,
+          "mean_diff": -0.003505905577415905
+        },
+        "clustered_p": 2.4160674355400147e-05
+      }
+    ]
   },
   "examiner_questions": [
     {
@@ -1645,6 +1692,20 @@
       "status": "open",
       "evidence": "No real news supplied yet.",
       "how_the_app_answers": "Ablation compares price, news, and combined feature sets on identical folds."
+    },
+    {
+      "id": "news_pipeline",
+      "question": "If news did carry information, would this pipeline find it?",
+      "status": "pass",
+      "evidence": "Synthetic news on 30% of stock-days, fed through the real alignment and features: with uninformative tone the AUC gain is +0.000; with tone matching the next-day move 55% of the time the AUC gain is +0.024 (clustered p = 0.440); with tone matching the next-day move 60% of the time the AUC gain is +0.043 (clustered p = 0.000)",
+      "how_the_app_answers": "A positive control: a null news result is only informative if the same pipeline detects a planted effect and ignores an uninformative one."
+    },
+    {
+      "id": "announcement_effect",
+      "question": "Do announcements move prices, and is anything left by the next day?",
+      "status": "open",
+      "evidence": "No real news supplied yet.",
+      "how_the_app_answers": "Run the study with the Mubasher announcements or GDELT headlines to fill the event study."
     }
   ],
   "runtime_sec": 21.9,

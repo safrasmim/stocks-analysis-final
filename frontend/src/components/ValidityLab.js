@@ -153,6 +153,21 @@ function Robustness({ rb }) {
             <td>{pct(x.mean_accuracy)}</td><td>{fmt(x.mean_auc)}</td></tr>))}
         </tbody>
       </table>
+      <h4>Positive control for the news path</h4>
+      <p className="vl-note">Synthetic news is fed through the real alignment and features. When its tone carries
+        no information the model must gain nothing; when tone matches the next-day move more often than chance,
+        the pipeline should find it. A null result on real news only means something if both hold.</p>
+      {rb.news_positive_control && (
+        <table className="vl-table">
+          <thead><tr><th>Tone matches next-day move</th><th>Stock-days with news</th><th>AUC price</th>
+            <th>AUC price + news</th><th>Gain</th><th>Clustered p</th></tr></thead>
+          <tbody>{rb.news_positive_control.map((x) => (
+            <tr key={x.tone_accuracy}><td>{pct(x.tone_accuracy)}</td><td>{pct(x.coverage)}</td>
+              <td>{fmt(x.auc_price)}</td><td>{fmt(x['auc_price+news'])}</td><td>{fmt(x.auc_gain)}</td>
+              <td className={x.clustered_p < 0.05 ? 'vl-sig' : ''}>{fmt(x.clustered_p)}</td></tr>))}
+          </tbody>
+        </table>
+      )}
       <h4>Feature importance for {rb.importance_model} (drop in AUC when a feature is shuffled)</h4>
       <table className="vl-table">
         <thead><tr><th>Feature</th><th>Mean AUC drop</th><th>SD across folds</th><th>Positive in folds</th></tr></thead>
@@ -163,6 +178,63 @@ function Robustness({ rb }) {
       </table>
       <p className="vl-note">Rank stability across folds (Spearman): {fmt(rb.importance.rank_stability_spearman, 2)}.
         Values near zero mean no feature is reliably important.</p>
+    </>
+  );
+}
+
+const WINDOW_LABEL = {
+  pre: 'Five days before (-5 to -1)', day0: 'Day the item became public (0)',
+  next: 'Next day (+1), the forecast target', drift: 'Days +2 to +5',
+};
+
+function EventStudy({ es }) {
+  if (!es) {
+    return <p className="vl-note">Runs when real news or announcements are supplied (Mubasher or GDELT).</p>;
+  }
+  if (!es.n_events) return <p className="vl-note">No events could be matched to trading days.</p>;
+  const rows = es.table;
+  const path = es.caar_path || {};
+  const days = (path.all || []).map((x) => x.day);
+  const data = days.map((d, i) => {
+    const row = { day: d };
+    Object.entries(path).forEach(([k, v]) => { row[k] = v[i] ? v[i].caar * 100 : null; });
+    return row;
+  });
+  const colors = { all: '#2563eb', tone_positive: '#16a34a', tone_negative: '#dc2626' };
+  return (
+    <>
+      <p className="vl-note">Market-model abnormal returns around {es.n_events} stock-day events, with day 0 set by
+        the same 15:00 Riyadh rule as the forecasting study. p-values average events that share a date.</p>
+      <table className="vl-table">
+        <thead><tr><th>Events</th><th>n</th>{Object.keys(WINDOW_LABEL).map((w) => <th key={w}>{WINDOW_LABEL[w]}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.group}><td>{r.group.replace('evt_', '').replace('_', ' ')}</td><td>{r.n_events}</td>
+            {Object.keys(WINDOW_LABEL).map((w) => {
+              const c = r[`${w}_date_clustered`] || {};
+              return <td key={w} className={c.p < 0.05 ? 'vl-sig' : ''}>
+                {c.mean === null || c.mean === undefined ? '—' : `${(c.mean * 100).toFixed(2)}%`} (p {fmt(c.p)})</td>;
+            })}</tr>))}
+        </tbody>
+      </table>
+      {data.length > 0 && (
+        <ResponsiveContainer width="100%" height={260}>
+          <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="day" label={{ value: 'Trading days from the item', position: 'insideBottom', offset: -2 }} />
+            <YAxis unit="%" />
+            <Tooltip formatter={(v) => `${Number(v).toFixed(2)}%`} />
+            <Legend />
+            <ReferenceLine x={0} stroke="#64748b" />
+            <ReferenceLine y={0} stroke="#64748b" />
+            {Object.keys(path).map((k) => (
+              <Line key={k} dataKey={k} name={k.replace('_', ' ')} stroke={colors[k]} dot={false} strokeWidth={2} />))}
+          </LineChart>
+        </ResponsiveContainer>
+      )}
+      {es.tone_spread_next_day && (
+        <p className="vl-note">Next-day return of positive minus negative items:{' '}
+          {(es.tone_spread_next_day.next_day_positive_minus_negative * 100).toFixed(2)}% (p {fmt(es.tone_spread_next_day.p)}).</p>
+      )}
     </>
   );
 }
@@ -205,11 +277,13 @@ export default function ValidityLab() {
             <span>Target: {report.config.target}</span>
             <span>Market proxy: {report.panel.market_proxy}</span>
             <span>{report.n_trials} configurations tried</span>
+            {report.data_sources && Object.values(report.data_sources).map((d) => <span key={d}>{d}</span>)}
           </div>
           <section><h3>What an examiner will ask</h3><Questions questions={report.examiner_questions} /></section>
           <section><h3>Out-of-sample results</h3><Results results={report.results} /></section>
           <section><h3>Net annual return as trading costs rise</h3><CostChart results={report.results} /></section>
           <section><h3>Robustness, power and feature importance</h3><Robustness rb={report.robustness} /></section>
+          <section><h3>Announcement event study</h3><EventStudy es={report.event_study} /></section>
           <section><h3>Integrity and leakage tests</h3><Integrity integrity={report.integrity} /></section>
           <section><h3>Data audit</h3><DataAudit datasets={report.data_audit} /></section>
           <section>
