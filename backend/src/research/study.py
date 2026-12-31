@@ -461,7 +461,7 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
             "info",
             (f"A signal with correlation {md['signal_correlation']:.2f} to the forward excess return is "
              f"detected in {md['detection_rate']:.0%} of simulations (mean accuracy {md['mean_accuracy']:.3f}); "
-             f"weaker effects may go undetected. False-positive rate with no signal: {fp:.0%}." if md else
+             f"weaker effects may go undetected. With no injected signal the price features alone pass in {fp:.0%} of runs; this is a false-positive rate only if prices carry no signal, so a figure well above 5% means the real price pattern is being detected." if md else
              "No simulated strength reached 80% detection; the design is under-powered for small effects."),
             "Power simulation injects signals of known strength into the real price panel.")
         imp = rb["importance"]

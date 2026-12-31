@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
-from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices
+from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices, news_clock_check
 from .study import _clean, run_study
 
 
@@ -51,6 +51,7 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
         news = None
         if mub["news"] is not None:
             ev = mubasher_news_to_events(mub["news"], news_tz)
+            clock = news_clock_check(ev)
             news = str(work / "news_tdwl.csv")
             ev.to_csv(news, index=False)
             sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"
@@ -69,6 +70,7 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
             work = data_dir / "validation" / "_inputs"
             work.mkdir(parents=True, exist_ok=True)
             ev = mubasher_news_to_events(mub["news"], news_tz)
+            clock = news_clock_check(ev)
             news = str(work / "news_tdwl.csv")
             ev.to_csv(news, index=False)
             sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"
@@ -86,6 +88,8 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
     if skipped:
         sources["skipped_empty_files"] = ", ".join(dict.fromkeys(skipped))
     r["data_sources"] = sources
+    if "clock" in locals():
+        r["news_clock_check"] = clock
     r["settings"] = {**r.get("settings", {}), "news_tz": news_tz, "source": "mubasher" if use_mub else "yahoo"}
     (out / "validity_report.json").write_text(json.dumps(_clean(r), indent=2, default=str))
     return r

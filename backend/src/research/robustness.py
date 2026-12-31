@@ -67,7 +67,9 @@ def power_analysis(panel: pd.DataFrame, cols: List[str], factory: Callable = bas
     Add a synthetic 'news' feature whose correlation with the forward excess
     return is set to each strength, on the real price panel, and record how
     often the price+signal model passes the date-clustered directional test at 5%.
-    The zero-strength row is the test's false-positive rate, which should be near 5%.
+    The zero-strength row shows how often the price features alone pass. It is a
+    false-positive rate only when prices carry no signal; when the sample has a real
+    price pattern (such as short-term reversal) it is that pattern's detection rate.
     The smallest strength detected in at least 80% of runs is the minimum
     detectable effect for this study design.
     """

@@ -67,6 +67,34 @@ def mubasher_news_to_events(path, source_tz: str = "UTC") -> pd.DataFrame:
     return out.drop_duplicates(["ticker", "published_at", "text"]).reset_index(drop=True)
 
 
+def news_clock_check(events: pd.DataFrame) -> dict:
+    """Where the news timestamps fall on the Riyadh clock under the chosen reading.
+
+    Saudi company announcements are published on Tadawul's website during the
+    working week (Sunday to Thursday), mostly between 07:00 and 23:00 Riyadh time.
+    If many items land between 00:00 and 06:00 or on Fridays and Saturdays, the
+    time zone used to read the raw timestamps is probably wrong, and the
+    pre-announcement and event-day results should not be trusted.
+    """
+    if events.empty:
+        return {"n": 0}
+    t = pd.to_datetime(events["published_at"], utc=True).dt.tz_convert("Asia/Riyadh")
+    hours = t.dt.hour
+    trading = (t.dt.dayofweek.isin([6, 0, 1, 2, 3])) & (t.dt.hour * 60 + t.dt.minute).between(600, 900)
+    night = hours.between(0, 5)
+    weekend = t.dt.dayofweek.isin([4, 5])
+    return {
+        "n": int(len(t)),
+        "share_00_06_riyadh": round(float(night.mean()), 3),
+        "share_fri_sat": round(float(weekend.mean()), 3),
+        "share_in_trading_hours": round(float(trading.mean()), 3),
+        "share_after_15_00_cutoff": round(float((t.dt.hour >= 15).mean()), 3),
+        "hour_histogram_riyadh": {int(h): int(c) for h, c in hours.value_counts().sort_index().items()},
+        "meaning": "Under a correct time-zone reading few items fall between 00:00 and 06:00 Riyadh or on "
+                   "Friday and Saturday. Compare this block between runs with different --news-tz values.",
+    }
+
+
 def find_mubasher(data_dir) -> dict:
     d = Path(data_dir)
     ohlc = d / "processed" / "ohlc_tdwl.csv"
