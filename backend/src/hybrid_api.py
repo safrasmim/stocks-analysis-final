@@ -132,15 +132,21 @@ def save_ticker_registry(registry: Dict[str, Dict[str, Any]]) -> None:
 
 
 def load_ohlc() -> pd.DataFrame:
-    path = PROCESSED_DIR / "ohlc_tdwl.csv"
-    if not path.exists():
-        return pd.DataFrame()
-    df = pd.read_csv(path)
-    if "date" in df.columns:
+    """Mubasher OHLC if present, otherwise the Yahoo price files, always with
+    lower-case columns and a string ticker, so a fresh install without the
+    Mubasher download still serves price-only signals instead of failing."""
+    cols = ["date", "ticker", "open", "high", "low", "close", "volume"]
+    for path in (PROCESSED_DIR / "ohlc_tdwl.csv", DATA_DIR / "stock_prices_full.csv", DATA_DIR / "stock_prices.csv"):
+        if not path.exists():
+            continue
+        df = pd.read_csv(path)
+        df.columns = [str(c).strip().lower() for c in df.columns]
+        if "date" not in df.columns or "ticker" not in df.columns or "close" not in df.columns:
+            continue
         df["date"] = pd.to_datetime(df["date"], errors="coerce")
-    if "ticker" in df.columns:
-        df["ticker"] = df["ticker"].astype(str)
-    return df
+        df["ticker"] = df["ticker"].astype(str).str.replace(r"\.SR$", "", regex=True)
+        return df.dropna(subset=["date", "close"])
+    return pd.DataFrame(columns=cols)
 
 
 def load_news() -> pd.DataFrame:
