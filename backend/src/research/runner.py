@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
+import pandas as pd
+
 from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices, news_clock_check
 from .study import _clean, run_study
 
@@ -32,12 +34,20 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
             return None
         return str(path)
     mub = find_mubasher(data_dir)
-    # Mubasher prices are used only with enough history for walk-forward folds
-    # (the live OHLC feed often holds just a few months); otherwise Yahoo prices.
+    # Auto mode uses whichever price source has the longer history per stock:
+    # the Mubasher archive is a rolling window of about a year, while Yahoo's
+    # adjusted daily prices go back to 2018. News comes from Mubasher either way.
     mub_long = False
     if mub["ohlc"] is not None:
-        n = mubasher_ohlc_to_prices(mub["ohlc"]).groupby("ticker").size()
-        mub_long = bool((n >= 250).any())
+        mub_days = float(mubasher_ohlc_to_prices(mub["ohlc"]).groupby("ticker").size().median())
+        yahoo = data_dir / "stock_prices_full.csv"
+        if not yahoo.exists():
+            yahoo = data_dir / "stock_prices.csv"
+        yahoo_days = 0.0
+        if yahoo.exists():
+            yp = pd.read_csv(yahoo, usecols=lambda c: c in ("Date", "ticker"))
+            yahoo_days = float(yp.groupby("ticker").size().median()) if len(yp) else 0.0
+        mub_long = mub_days >= 250 and mub_days >= yahoo_days
     use_mub = source == "mubasher" or (source == "auto" and mub_long)
     sources = {}
     if use_mub:

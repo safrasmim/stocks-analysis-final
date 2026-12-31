@@ -9,7 +9,7 @@ Outputs
   data/market_index.csv   Date, Close                        (TASI, ^TASI.SR)
   data/macro_daily.csv    date, brent_ret_1, brent_ret_5, usd_index_ret_5,
                           us10y_change_5, vix_level, source
-  data/stock_prices_full.csv  all tickers in config.TICKERS with OHLCV
+  data/stock_prices_full.csv  every stock in the universe (src/universe.py), adjusted OHLCV
 
 Daily market series are used instead of monthly GDP or CPI because they are
 observed without revision and without a publication lag.  Monthly releases
@@ -23,7 +23,10 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from src.config import DATA_DIR, TICKERS
+from src.config import DATA_DIR
+from src.universe import load_universe
+
+TICKERS = load_universe()  # core stocks plus data/registry/universe.json
 
 SERIES = {
     "brent": "BZ=F",          # Brent crude futures

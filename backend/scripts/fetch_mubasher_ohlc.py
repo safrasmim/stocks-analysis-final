@@ -52,7 +52,12 @@ def available_dates(session):
     for ln in txt.splitlines():
         p = ln.strip().split(",")[0].replace(".zip", "").strip()
         if p.isdigit() and len(p) == 8:
-            out.append(p)
+            try:  # files.txt also holds ids that look like dates (e.g. 20787397)
+                d = datetime.strptime(p, "%Y%m%d")
+            except ValueError:
+                continue
+            if datetime(2000, 1, 1) <= d <= datetime.now() + timedelta(days=1):
+                out.append(p)
     LOG.info("files.txt: %d dates", len(out))
     return sorted(out)
 
@@ -66,7 +71,7 @@ def parse_csv_to_daily(raw_text, ticker, trade_date):
     header = lines[0].split("|")
     ci = {c: i for i, c in enumerate(header)}
 
-    op_list, hi_list, lo_list, cl_list, vol_list = [], [], [], [], []
+    op_list, hi_list, lo_list, cl_list, vol_list, tov_list = [], [], [], [], [], []
 
     for ln in lines[1:]:
         if not ln.strip():
@@ -88,6 +93,9 @@ def parse_csv_to_daily(raw_text, ticker, trade_date):
         lo = gf("LOW")
         cl = gf("CLS")
         vo = gf("VOL")
+        tv = gf("TOVR")
+        if tv is not None:
+            tov_list.append(tv)
 
         if op is not None:
             op_list.append(op)
@@ -112,6 +120,7 @@ def parse_csv_to_daily(raw_text, ticker, trade_date):
         "close": cl_list[-1] if cl_list else None,
         "volume": sum(vol_list) if vol_list else None,
         "bars": len(cl_list),
+        "turnover": sum(tov_list) if tov_list else None,
     }
 
 
@@ -135,11 +144,49 @@ def fetch_zip(date_str, session, sid_to_ticker):
                 raw = zf.read(fname).decode("utf-8", errors="replace")
                 row = parse_csv_to_daily(raw, tkr, trade_date)
                 if row:
+                    row["sid"] = sid
                     rows.append(row)
     except zipfile.BadZipFile:
         LOG.warning("bad zip: %s", date_str)
 
     return rows
+
+
+def resolve_instrument_sids(session, sid_map, dates):
+    """Keep one instrument SID per ticker.
+
+    sid_map.json can list many ids per ticker (announcement ids as well as the
+    instrument's). If two instruments map to one ticker, their daily rows
+    collide and the price series jumps between them. The ZIP file names are
+    instrument SIDs, so for each ticker this keeps the SID that appears in the
+    latest ZIPs with the highest turnover (the main share line).
+    """
+    cand = {}
+    for t, sids in sid_map.items():
+        for sid in sids:
+            cand.setdefault(str(sid), t)
+    best, seen = {}, {}
+    for ds in reversed(dates[-3:]):
+        content = http_get(ZIP_URL.format(d=ds), session, binary=True)
+        if not content:
+            continue
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            for fname in zf.namelist():
+                sid = fname.replace(".csv", "").strip()
+                t = cand.get(sid)
+                if not t:
+                    continue
+                row = parse_csv_to_daily(zf.read(fname).decode("utf-8", errors="replace"), t, ds)
+                tov = (row or {}).get("turnover") or 0.0
+                seen.setdefault(t, set()).add(sid)
+                if tov >= best.get(t, (None, -1.0))[1]:
+                    best[t] = (sid, tov)
+        break
+    multi = {t: sorted(v) for t, v in seen.items() if len(v) > 1}
+    if multi:
+        LOG.warning("%d tickers had more than one instrument SID; kept the highest-turnover one: %s",
+                    len(multi), dict(list(multi.items())[:10]))
+    return {sid: t for t, (sid, _) in best.items()}
 
 
 def main():
@@ -150,6 +197,9 @@ def main():
     p.add_argument("--end", default=datetime.now().strftime("%Y-%m-%d"))
     p.add_argument("--output", default=str(OUT_PATH))
     p.add_argument("--sleep", type=float, default=0.3)
+    p.add_argument("--probe", action="store_true",
+                   help="try every Sunday-Thursday date, not only those in files.txt (the list is a rolling window)")
+    p.add_argument("--rebuild", action="store_true", help="refetch every date into a fresh file")
     a = p.parse_args()
 
     if not SID_MAP.exists():
@@ -159,14 +209,6 @@ def main():
 
     sid_map = json.loads(SID_MAP.read_text(encoding="utf-8"))
 
-    # Invert: SID -> ticker
-    sid_to_ticker = {}
-    for tkr, sids in sid_map.items():
-        for sid in sids:
-            sid_to_ticker[str(sid)] = tkr
-
-    LOG.info("SID map: %d entries for %d tickers", len(sid_to_ticker), len(sid_map))
-
     session = requests.Session()
     session.headers["User-Agent"] = "Mozilla/5.0"
 
@@ -175,13 +217,20 @@ def main():
 
     avail = set(available_dates(session))
     wanted = []
-
     cur = s_dt
     while cur <= e_dt:
         ds = cur.strftime("%Y%m%d")
-        if ds in avail:
+        if ds in avail or (a.probe and cur.weekday() in (6, 0, 1, 2, 3)):
             wanted.append(ds)
         cur += timedelta(days=1)
+
+    sid_to_ticker = resolve_instrument_sids(session, sid_map, sorted(avail))
+    if not sid_to_ticker:
+        LOG.error("Could not resolve instrument SIDs from the latest archive files.")
+        return 1
+    LOG.info("SID map: %d tickers resolved to one instrument SID each", len(sid_to_ticker))
+    Path("data/processed/sid_resolved.json").write_text(
+        json.dumps({t: s for s, t in sid_to_ticker.items()}, indent=2), encoding="utf-8")
 
     LOG.info("%d ZIP files available in requested range", len(wanted))
 
@@ -191,9 +240,15 @@ def main():
     done = set()
     existing = None
 
-    if out.exists():
+    if out.exists() and not a.rebuild:
         existing = pd.read_csv(out)
-        if "date" in existing.columns:
+        old_tickers = set(existing["ticker"].astype(str)) if "ticker" in existing.columns else set()
+        if "sid" not in existing.columns or old_tickers != set(sid_to_ticker.values()):
+            # Built with an older SID map (possibly two instruments per ticker) or for
+            # other tickers: start again so every row comes from the resolved SIDs.
+            LOG.info("Existing file was built with a different SID map; rebuilding from scratch.")
+            existing = None
+        elif "date" in existing.columns:
             done = set(pd.to_datetime(existing["date"]).dt.strftime("%Y%m%d").tolist())
 
     todo = [d for d in wanted if d not in done]
