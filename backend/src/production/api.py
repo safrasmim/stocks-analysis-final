@@ -17,9 +17,12 @@ from typing import Optional
 
 import pandas as pd
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
+from . import audit
 from .ledger import Ledger
+from .registry import Registry
 from .service import run_daily
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
@@ -77,13 +80,30 @@ def ledger(limit: int = 500):
 
 @router.post("/run", dependencies=[Depends(require_api_key)])
 async def run(retrain: bool = False, source: str = "auto"):
-    r = await run_in_threadpool(run_daily, DATA_DIR, retrain, source)
+    r = await run_in_threadpool(run_daily, DATA_DIR, retrain, source, None, 30, False, "api")
     return {"status": r["status"], "steps": r["steps"]}
+
+
+@router.get("/audit")
+def audit_log(n: int = 50):
+    return {"events": audit.tail(PROD_DIR / "audit.jsonl", n)}
+
+
+@router.get("/model-card", response_class=PlainTextResponse)
+def model_card_text():
+    reg = Registry(PROD_DIR / "models")
+    if not reg.versions():
+        raise HTTPException(status_code=404, detail="No model registered yet.")
+    _, meta = reg.load()
+    p = reg.root / meta["version"] / "MODEL_CARD.md"
+    return p.read_text() if p.exists() else "No model card yet; run the daily pipeline."
 
 
 @router.post("/validate", dependencies=[Depends(require_api_key)])
 async def validate(source: str = "auto", news_tz: str = "UTC", dead_zone: float = 0.0):
     from ..research.runner import run_validation
     r = await run_in_threadpool(run_validation, DATA_DIR, source, news_tz, dead_zone)
+    audit.append(PROD_DIR / "audit.jsonl", {"job": "validation", "triggered_by": "api",
+                                            "args": {"source": source, "news_tz": news_tz, "dead_zone": dead_zone}})
     return {"status": "ok", "runtime_sec": r["runtime_sec"], "data_sources": r["data_sources"],
             "questions": [{k: q[k] for k in ("id", "status")} for q in r["examiner_questions"]]}

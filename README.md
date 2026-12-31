@@ -111,10 +111,14 @@ python scripts/daily_pipeline.py --fetch       # daily, after the 15:00 close
 ```
 
 API: `GET /production/health`, `/production/report`, `/production/signals`,
-`/production/ledger`; `POST /production/run` and `/production/validate` need
+`/production/ledger`, `/production/audit`, `/production/model-card`; `POST /production/run` and `/production/validate` need
 the `X-API-Key` header when `PROD_API_KEY` is set.
 
 ## Deployment
+
+Operations, alerts, rollback and backups are described in [docs/RUNBOOK.md](docs/RUNBOOK.md).
+Every model version gets a `MODEL_CARD.md`, and every job is written to an audit log.
+
 
 ```bash
 cp .env.example .env            # set PROD_API_KEY and CORS_ORIGINS

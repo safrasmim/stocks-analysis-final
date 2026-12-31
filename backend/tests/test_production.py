@@ -106,6 +106,27 @@ def test_daily_run_end_to_end():
         assert not stale["published"] and stale["status"] == "block"
 
 
+
+def test_alerts_audit_and_model_card():
+    import os
+    from src.production import alerts, audit
+    from src.production.model_card import render
+    rep = {"status": "block", "run_at": "2026-02-20T13:00:00", "steps": [
+        {"step": "quality", "status": "block", "detail": "freshness: stale"}, {"step": "load", "status": "ok", "detail": ""}]}
+    msg = alerts.build_message(rep)["text"]
+    assert "BLOCK" in msg and "quality" in msg and "load" not in msg
+    os.environ.pop("ALERT_WEBHOOK_URL", None)
+    assert alerts.notify(rep) is False                      # no webhook: logged only, never raises
+    assert alerts.notify({**rep, "status": "ok"}) is False
+    os.environ["ALERT_WEBHOOK_URL"] = "http://insecure.example"
+    assert alerts.notify(rep) is False                      # plain http refused
+    os.environ.pop("ALERT_WEBHOOK_URL")
+    with tempfile.TemporaryDirectory() as d:
+        audit.append(Path(d) / "a.jsonl", {"job": "x"}); audit.append(Path(d) / "a.jsonl", {"job": "y"})
+        assert [e["job"] for e in audit.tail(Path(d) / "a.jsonl")] == ["x", "y"]
+    card = render({"version": "v1", "features": ["ret_1"], "tickers": ["1120"]}, {"tradable": False, "reason": "No edge."})
+    assert "NOT PASSED" in card and "Not investment advice" in card
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

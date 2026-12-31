@@ -25,6 +25,7 @@ import pandas as pd
 
 from ..research.adapters import find_mubasher, mubasher_ohlc_to_prices
 from ..research.features_price import PRICE_FEATURES
+from . import alerts, audit, model_card
 from .data_quality import check_prices
 from .ledger import Ledger
 from .monitor import drift
@@ -53,7 +54,7 @@ def load_inputs(data_dir: Path, source: str = "auto"):
 
 def run_daily(data_dir: Path, retrain: bool = False, source: str = "auto",
               today: Optional[str] = None, max_model_age_days: int = 30,
-              allow_stale: bool = False) -> Dict:
+              allow_stale: bool = False, triggered_by: str = "cli") -> Dict:
     data_dir = Path(data_dir)
     out_dir = data_dir / "production"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -91,6 +92,7 @@ def run_daily(data_dir: Path, retrain: bool = False, source: str = "auto",
     vr = data_dir / "validation" / "validity_report.json"
     gate = evidence_gate(json.loads(vr.read_text()) if vr.exists() else None)
     report["gate"] = gate
+    model_card.write(reg.root / meta["version"], meta, gate)
     step("evidence_gate", "ok" if gate["tradable"] else "warn", gate["reason"])
 
     if q.status == "block" and not allow_stale:
@@ -119,4 +121,9 @@ def run_daily(data_dir: Path, retrain: bool = False, source: str = "auto",
     statuses = [s["status"] for s in report["steps"]]
     report["status"] = "block" if "block" in statuses else "warn" if "warn" in statuses else "ok"
     (out_dir / "daily_report.json").write_text(json.dumps(report, indent=2, default=str))
+    audit.append(out_dir / "audit.jsonl", {"job": "daily_run", "triggered_by": triggered_by,
+                                           "args": {"retrain": retrain, "source": source, "today": today},
+                                           "status": report["status"], "model_version": meta["version"],
+                                           "data_hash": h, "published": report.get("published")})
+    report["alert_sent"] = alerts.notify(report)
     return report

@@ -71,3 +71,4 @@ backend/data/validation/_inputs/
 __pycache__/
 *.pyc
 .env
+backend/backups/
