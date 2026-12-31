@@ -1,6 +1,217 @@
 {
-  "rule": "top 30 by median daily traded value over the last 250 trading days, at least 500 trading days of history",
+  "rule": "top 30 by median daily traded value over the last 250 trading days, at least 100 trading days of history",
   "as_of": "2026-12-30",
-  "created": "2026-12-31T12:15:23+00:00",
-  "tickers": {}
+  "created": "2026-12-31T21:07:09+00:00",
+  "tickers": {
+    "1120": {
+      "name": "Al Rajhi Bank",
+      "sector": "Banking",
+      "description": "Largest Islamic bank in Saudi Arabia",
+      "median_value_sar": 291727939,
+      "days": 128
+    },
+    "2222": {
+      "name": "Saudi Aramco",
+      "sector": "Energy",
+      "description": "Largest company on Tadawul by market cap",
+      "median_value_sar": 178719690,
+      "days": 128
+    },
+    "1180": {
+      "name": "1180",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 141700469,
+      "days": 128
+    },
+    "1150": {
+      "name": "Alinma Bank",
+      "sector": "Banking",
+      "description": "Islamic banking and financial services",
+      "median_value_sar": 81407116,
+      "days": 128
+    },
+    "7010": {
+      "name": "STC",
+      "sector": "Telecommunications",
+      "description": "Saudi Telecom Company",
+      "median_value_sar": 77187951,
+      "days": 128
+    },
+    "2380": {
+      "name": "2380",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 67597370,
+      "days": 128
+    },
+    "1211": {
+      "name": "Ma'aden",
+      "sector": "Mining",
+      "description": "Saudi Arabian Mining Company",
+      "median_value_sar": 66183074,
+      "days": 128
+    },
+    "2010": {
+      "name": "SABIC",
+      "sector": "Petrochemicals",
+      "description": "Saudi Basic Industries Corporation",
+      "median_value_sar": 57061316,
+      "days": 128
+    },
+    "7020": {
+      "name": "7020",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 45241402,
+      "days": 128
+    },
+    "1303": {
+      "name": "1303",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 44869112,
+      "days": 128
+    },
+    "2082": {
+      "name": "2082",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 43604934,
+      "days": 128
+    },
+    "7203": {
+      "name": "7203",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 43535412,
+      "days": 128
+    },
+    "2020": {
+      "name": "2020",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 42400133,
+      "days": 128
+    },
+    "4030": {
+      "name": "4030",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 40498956,
+      "days": 128
+    },
+    "1060": {
+      "name": "1060",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 38034906,
+      "days": 128
+    },
+    "1010": {
+      "name": "1010",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 37792687,
+      "days": 128
+    },
+    "8313": {
+      "name": "8313",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 36639686,
+      "days": 128
+    },
+    "4250": {
+      "name": "4250",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 36310238,
+      "days": 128
+    },
+    "6050": {
+      "name": "6050",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 31408677,
+      "days": 128
+    },
+    "4190": {
+      "name": "4190",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 30201082,
+      "days": 128
+    },
+    "2223": {
+      "name": "2223",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 30137342,
+      "days": 128
+    },
+    "1321": {
+      "name": "1321",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 29054742,
+      "days": 128
+    },
+    "1020": {
+      "name": "1020",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 29006194,
+      "days": 128
+    },
+    "1140": {
+      "name": "1140",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 28138771,
+      "days": 128
+    },
+    "1050": {
+      "name": "1050",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 26419435,
+      "days": 128
+    },
+    "4013": {
+      "name": "4013",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 25453960,
+      "days": 128
+    },
+    "8010": {
+      "name": "8010",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 25390710,
+      "days": 128
+    },
+    "6015": {
+      "name": "6015",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 25164911,
+      "days": 128
+    },
+    "1111": {
+      "name": "1111",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 23786920,
+      "days": 128
+    },
+    "2230": {
+      "name": "2230",
+      "sector": "General",
+      "description": "",
+      "median_value_sar": 22725671,
+      "days": 128
+    }
+  }
 }
