@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T10:40:57.172759+00:00",
+  "generated_at": "2026-12-31T11:15:12.992320+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -124,13 +124,15 @@
         "ticker",
         "published_at",
         "text",
-        "source"
+        "source",
+        "date_only"
       ],
       "missing_share": {
         "ticker": 0.0,
         "published_at": 0.0,
         "text": 0.0,
-        "source": 0.0
+        "source": 0.0,
+        "date_only": 0.0
       },
       "duplicate_rows": 0,
       "sources": {
@@ -289,9 +291,9 @@
         "hi": 0.5723437499999998
       },
       "dm_vs_logistic_price": {
-        "stat": -1.4282403263255805,
-        "p_value": 0.1532226971326207,
-        "mean_diff": -0.005882770250443098
+        "stat": -1.4282403263255825,
+        "p_value": 0.15322269713262004,
+        "mean_diff": -0.005882770250443105
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 162,
@@ -404,7 +406,7 @@
       "mcc": 0.0924348071788427,
       "f1_up": 0.5856443719412724,
       "brier": 0.24793211717451571,
-      "log_loss": 0.689024085233423,
+      "log_loss": 0.6890240852334228,
       "auc": 0.5544992409842966,
       "model": "random_forest:price+macro+news",
       "pesaran_timmermann": {
@@ -427,9 +429,9 @@
         "hi": 0.5714285714285714
       },
       "dm_vs_logistic_price": {
-        "stat": -1.635404187699656,
+        "stat": -1.6354041876996557,
         "p_value": 0.10196434512494124,
-        "mean_diff": -0.006851986829900868
+        "mean_diff": -0.00685198682990087
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 171,
@@ -703,9 +705,9 @@
         "hi": 0.56875
       },
       "dm_vs_logistic_price": {
-        "stat": -1.6331149375096778,
-        "p_value": 0.10244482554005274,
-        "mean_diff": -0.006815318385887327
+        "stat": -1.6331149375096785,
+        "p_value": 0.10244482554005252,
+        "mean_diff": -0.0068153183858873315
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 166,
@@ -841,8 +843,8 @@
         "hi": 0.5732142857142857
       },
       "dm_vs_logistic_price": {
-        "stat": -1.4271277388268815,
-        "p_value": 0.1535430783252889,
+        "stat": -1.4271277388268808,
+        "p_value": 0.15354307832528913,
         "mean_diff": -0.005807297147226558
       },
       "mcnemar_vs_logistic_price": {
@@ -2464,7 +2466,7 @@
       "mcc": -0.06599700944249187,
       "f1_up": 0.07028753993610223,
       "brier": 0.2505671999002694,
-      "log_loss": 0.6942819602747289,
+      "log_loss": 0.694281960274729,
       "auc": 0.4909077572680538,
       "model": "random_forest:news",
       "pesaran_timmermann": {
@@ -2487,9 +2489,9 @@
         "hi": 0.5044642857142857
       },
       "dm_vs_logistic_price": {
-        "stat": -0.3460227183367662,
-        "p_value": 0.7293256413817879,
-        "mean_diff": -0.0015941117885947792
+        "stat": -0.3460227183367649,
+        "p_value": 0.7293256413817888,
+        "mean_diff": -0.0015941117885947737
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 241,
@@ -3410,8 +3412,8 @@
       },
       "random_forest:price": {
         "n": 1120,
-        "ece": 0.03962188407524,
-        "prediction_range": 0.34532345899175854,
+        "ece": 0.03962188407523999,
+        "prediction_range": 0.34532345899175826,
         "bins": [
           {
             "mean_predicted": 0.3834103284658635,
@@ -3429,7 +3431,7 @@
             "n": 112
           },
           {
-            "mean_predicted": 0.48294330299948085,
+            "mean_predicted": 0.4829433029994808,
             "observed_up": 0.49107142857142855,
             "n": 112
           },
@@ -3449,7 +3451,7 @@
             "n": 112
           },
           {
-            "mean_predicted": 0.5420684654816709,
+            "mean_predicted": 0.542068465481671,
             "observed_up": 0.6339285714285714,
             "n": 112
           },
@@ -4209,7 +4211,7 @@
       "how_the_app_answers": "A market-model event study with the same timing rule separates the price reaction to news from the next-day return the forecasting models try to predict."
     }
   ],
-  "runtime_sec": 57.9,
+  "runtime_sec": 68.8,
   "data_sources": {
     "prices": "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)",
     "news": "Mubasher TDWL news and announcements, timestamps read as UTC (788 items)",
@@ -4218,15 +4220,16 @@
   },
   "news_clock_check": {
     "n": 788,
-    "share_00_06_riyadh": 0.098,
+    "date_only_moved_to_23_59": 5,
+    "share_00_06_riyadh": 0.091,
     "share_fri_sat": 0.003,
     "share_in_trading_hours": 0.09,
-    "share_after_15_00_cutoff": 0.33,
+    "share_after_15_00_cutoff": 0.336,
     "hour_histogram_riyadh": {
       "0": 1,
       "1": 1,
       "2": 3,
-      "3": 44,
+      "3": 39,
       "4": 23,
       "5": 5,
       "6": 8,
@@ -4246,7 +4249,7 @@
       "20": 6,
       "21": 3,
       "22": 2,
-      "23": 4
+      "23": 9
     },
     "meaning": "Under a correct time-zone reading few items fall between 00:00 and 06:00 Riyadh or on Friday and Saturday. Compare this block between runs with different --news-tz values."
   },

@@ -1,8 +1,10 @@
-# Results tables (generated 2026-12-31T10:23:31 UTC)
+# Results tables (generated 2026-12-31T11:15:12 UTC)
 
 Panel: 1856 stock-days, 8 stocks, 2025-10-09 to 2026-12-29; market proxy: equal-weight mean of the universe; 19 configurations tried.
 
 Data: Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv); Mubasher TDWL news and announcements, timestamps read as UTC (788 items); Brent, USD index, US 10y, VIX (data/macro_daily.csv); market_index.csv (1 rows)
+
+News clock check (Riyadh time, 788 items): 9% between 00:00 and 06:00, 0% on Friday or Saturday, 9% in trading hours, 34% after the 15:00 cutoff; 5 date-only stamps placed at 23:59.
 
 ## Out-of-sample benchmark
 
@@ -89,7 +91,7 @@ Data: Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv); Mubasher TDWL news and 
 | Is the signal useful after trading costs and multiple testing? | warn | Net Sharpe at 10 bps 1.39; break-even cost 19.5 bps; deflated Sharpe probability 0.11 across 19 configurations. |
 | Does performance hold across years and volatility regimes? | info | By year: 2026 0.548 |
 | Do the conclusions depend on arbitrary design choices? | warn | 12 variants of dead zone, embargo and fold count; accuracy ranges 0.513 to 0.532; 3 of 12 variants show a significant date-clustered directional test. |
-| Could the study detect a real effect if one existed? | info | A signal with correlation 0.15 to the forward excess return is detected in 88% of simulations (mean accuracy 0.537); weaker effects may go undetected. False-positive rate with no signal: 36%. |
+| Could the study detect a real effect if one existed? | info | A signal with correlation 0.15 to the forward excess return is detected in 88% of simulations (mean accuracy 0.537); weaker effects may go undetected. With no injected signal the price features alone pass in 36% of runs; this is a false-positive rate only if prices carry no signal, so a figure well above 5% means the real price pattern is being detected. |
 | Which inputs drive the model, and is that stable? | info | Top features for random_forest:price: ret_1 (+0.0248), hl_range (+0.0221), dist_ma_20 (+0.0055); rank stability across folds (Spearman) 0.27. |
 | Do macro variables add information? | info | See price versus price+macro rows with Diebold-Mariano tests. |
 | Does news add information beyond prices? | info | See price versus price+news rows with Diebold-Mariano and McNemar tests. |
