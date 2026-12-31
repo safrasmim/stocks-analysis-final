@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T05:11:30.727320+00:00",
+  "generated_at": "2026-12-31T05:16:11.263729+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -539,9 +539,9 @@
         "hi": 0.5461008230452674
       },
       "dm_vs_logistic_price": {
-        "stat": 0.4105057832142546,
-        "p_value": 0.6814349620113207,
-        "mean_diff": 0.0003643304037733109
+        "stat": 0.4105057832142587,
+        "p_value": 0.6814349620113178,
+        "mean_diff": 0.00036433040377331465
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 128,
@@ -848,7 +848,7 @@
         "cost_bps": 10,
         "days": 608,
         "gross_ann_return": 0.0,
-        "gross_sharpe": NaN,
+        "gross_sharpe": null,
         "gross_max_drawdown": 0.0,
         "net_ann_return": -0.00041118421052631615,
         "net_sharpe": -0.641236470053221,
@@ -867,10 +867,10 @@
           "cost_bps": 0,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": 0.0,
-          "net_sharpe": NaN,
+          "net_sharpe": null,
           "net_max_drawdown": 0.0,
           "avg_daily_turnover": 0.001644736842105263
         },
@@ -878,7 +878,7 @@
           "cost_bps": 5,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.00020559210526315807,
           "net_sharpe": -0.641236470053221,
@@ -889,7 +889,7 @@
           "cost_bps": 10,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.00041118421052631615,
           "net_sharpe": -0.641236470053221,
@@ -900,7 +900,7 @@
           "cost_bps": 20,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0008223684210526316,
           "net_sharpe": -0.6412364700532212,
@@ -911,7 +911,7 @@
           "cost_bps": 30,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0012335526315789469,
           "net_sharpe": -0.6412364700532213,
@@ -922,7 +922,7 @@
           "cost_bps": 50,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": NaN,
+          "gross_sharpe": null,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0020559210526315793,
           "net_sharpe": -0.6412364700532213,

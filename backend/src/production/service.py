@@ -25,6 +25,7 @@ import pandas as pd
 
 from ..research.adapters import find_mubasher, mubasher_ohlc_to_prices
 from ..research.features_price import PRICE_FEATURES
+from ..research.study import _clean
 from . import alerts, audit, model_card
 from .data_quality import check_prices
 from .ledger import Ledger
@@ -120,7 +121,7 @@ def run_daily(data_dir: Path, retrain: bool = False, source: str = "auto",
 
     statuses = [s["status"] for s in report["steps"]]
     report["status"] = "block" if "block" in statuses else "warn" if "warn" in statuses else "ok"
-    (out_dir / "daily_report.json").write_text(json.dumps(report, indent=2, default=str))
+    (out_dir / "daily_report.json").write_text(json.dumps(_clean(report), indent=2, default=str))
     audit.append(out_dir / "audit.jsonl", {"job": "daily_run", "triggered_by": triggered_by,
                                            "args": {"retrain": retrain, "source": source, "today": today},
                                            "status": report["status"], "model_version": meta["version"],

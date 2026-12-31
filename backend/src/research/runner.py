@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices
-from .study import run_study
+from .study import _clean, run_study
 
 
 def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
@@ -56,5 +56,5 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
                   prototype_dataset_path=opt("processed/real_training_data.csv"))
     r["data_sources"] = sources
     r["settings"] = {**r.get("settings", {}), "news_tz": news_tz, "source": "mubasher" if use_mub else "yahoo"}
-    (out / "validity_report.json").write_text(json.dumps(r, indent=2, default=str))
+    (out / "validity_report.json").write_text(json.dumps(_clean(r), indent=2, default=str))
     return r

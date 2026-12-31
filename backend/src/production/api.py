@@ -40,7 +40,8 @@ def _report():
     f = PROD_DIR / "daily_report.json"
     if not f.exists():
         raise HTTPException(status_code=404, detail="No daily run yet. Run scripts/daily_pipeline.py.")
-    return json.loads(f.read_text())
+    from ..research.study import _clean
+    return _clean(json.loads(f.read_text()))
 
 
 @router.get("/health")
@@ -73,9 +74,10 @@ def signals():
 
 @router.get("/ledger")
 def ledger(limit: int = 500):
+    from ..research.study import _clean
     led = Ledger(PROD_DIR / "ledger.sqlite")
     df = led.frame().tail(limit)
-    return {"track_record": led.track_record(), "rows": df.to_dict("records")}
+    return _clean({"track_record": led.track_record(), "rows": df.to_dict("records")})
 
 
 @router.post("/run", dependencies=[Depends(require_api_key)])

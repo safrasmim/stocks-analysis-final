@@ -792,8 +792,9 @@ def _load_validation_report() -> Dict[str, Any]:
     if not VALIDATION_REPORT.exists():
         raise HTTPException(status_code=404,
                             detail="No validity report yet. Run: python scripts/run_validation_study.py")
+    from .research.study import _clean
     with open(VALIDATION_REPORT, encoding="utf-8") as f:
-        return json.load(f)
+        return _clean(json.load(f))   # NaN and inf are not valid JSON in responses
 
 
 @app.get("/research/report", tags=["Research"])
