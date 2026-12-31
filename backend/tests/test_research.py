@@ -96,6 +96,31 @@ def test_clustered_directional_test_size():
     assert rej_clu <= 12 and rej_clu <= rej_naive
 
 
+
+def test_mubasher_adapters_and_timezone():
+    from src.research.adapters import mubasher_news_to_events, mubasher_ohlc_to_prices
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        ohlc = pd.DataFrame({"date": ["2024-03-03", "2024-03-04", "2024-03-04"], "ticker": ["1120"] * 3,
+                             "open": [1, 2, 2.5], "high": [1, 2, 2.5], "low": [1, 2, 2.5],
+                             "close": [1, 2, 2.5], "volume": [10, 20, 30]})
+        ohlc.to_csv(d / "ohlc.csv", index=False)
+        p = mubasher_ohlc_to_prices(d / "ohlc.csv")
+        assert list(p.columns[:6]) == ["Date", "Open", "High", "Low", "Close", "Volume"]
+        assert len(p) == 2 and p["Close"].iloc[-1] == 2.5          # duplicate day keeps the last row
+        news = pd.DataFrame({"ticker": ["1120"], "headline": ["Board approves dividend"],
+                             "published_at": ["2024-03-03T13:00:00+00:00"],
+                             "raw_datetime": ["20240303130000"], "item_type": ["announcement"]})
+        news.to_csv(d / "news.csv", index=False)
+        days = pd.to_datetime(["2024-03-03", "2024-03-04"])
+        as_utc = mubasher_news_to_events(d / "news.csv", "UTC")
+        as_ksa = mubasher_news_to_events(d / "news.csv", "Asia/Riyadh")
+        # 13:00 read as UTC is 16:00 Riyadh, after the 15:00 close -> next day;
+        # 13:00 read as Riyadh time is before the close -> same day.
+        d_utc = alignment.assign_decision_day(as_utc["published_at"], days).dt.strftime("%Y-%m-%d").iloc[0]
+        d_ksa = alignment.assign_decision_day(as_ksa["published_at"], days).dt.strftime("%Y-%m-%d").iloc[0]
+        assert (d_utc, d_ksa) == ("2024-03-04", "2024-03-03")
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

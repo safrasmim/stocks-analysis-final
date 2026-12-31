@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T04:13:08.538681+00:00",
+  "generated_at": "2026-12-31T04:21:47.447350+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -91,20 +91,22 @@
     },
     {
       "name": "legacy news (repo)",
-      "rows": 1800,
+      "rows": 1799,
       "start": "2021-01-01",
       "end": "2024-10-31",
       "columns": [
         "ticker",
         "text",
         "date",
-        "label"
+        "label",
+        "data_source"
       ],
       "missing_share": {
         "ticker": 0.0,
         "text": 0.0,
         "date": 0.0,
-        "label": 0.0
+        "label": 0.0,
+        "data_source": 0.0
       },
       "duplicate_rows": 0,
       "sources": {},
@@ -537,9 +539,9 @@
         "hi": 0.5461008230452674
       },
       "dm_vs_logistic_price": {
-        "stat": 0.4105057832142538,
-        "p_value": 0.6814349620113214,
-        "mean_diff": 0.00036433040377331015
+        "stat": 0.41050578321425246,
+        "p_value": 0.6814349620113225,
+        "mean_diff": 0.00036433040377330895
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 128,
@@ -846,7 +848,7 @@
         "cost_bps": 10,
         "days": 608,
         "gross_ann_return": 0.0,
-        "gross_sharpe": null,
+        "gross_sharpe": NaN,
         "gross_max_drawdown": 0.0,
         "net_ann_return": -0.00041118421052631615,
         "net_sharpe": -0.641236470053221,
@@ -865,10 +867,10 @@
           "cost_bps": 0,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": 0.0,
-          "net_sharpe": null,
+          "net_sharpe": NaN,
           "net_max_drawdown": 0.0,
           "avg_daily_turnover": 0.001644736842105263
         },
@@ -876,7 +878,7 @@
           "cost_bps": 5,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.00020559210526315807,
           "net_sharpe": -0.641236470053221,
@@ -887,7 +889,7 @@
           "cost_bps": 10,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.00041118421052631615,
           "net_sharpe": -0.641236470053221,
@@ -898,7 +900,7 @@
           "cost_bps": 20,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0008223684210526316,
           "net_sharpe": -0.6412364700532212,
@@ -909,7 +911,7 @@
           "cost_bps": 30,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0012335526315789469,
           "net_sharpe": -0.6412364700532213,
@@ -920,7 +922,7 @@
           "cost_bps": 50,
           "days": 608,
           "gross_ann_return": 0.0,
-          "gross_sharpe": null,
+          "gross_sharpe": NaN,
           "gross_max_drawdown": 0.0,
           "net_ann_return": -0.0020559210526315793,
           "net_sharpe": -0.6412364700532213,
@@ -1303,9 +1305,9 @@
     },
     "legacy_label_agreement": {
       "matched": 474,
-      "agreement_same_day": 0.5,
-      "agreement_next_day": 0.4641350210970464,
-      "p_value_next_day_vs_50pct": 0.12949763081924695,
+      "agreement_same_day": 0.4978902953586498,
+      "agreement_next_day": 0.45358649789029537,
+      "p_value_next_day_vs_50pct": 0.04814741953495628,
       "passed": false,
       "meaning": "stored labels match real next-day moves no better than a coin flip; they were not derived from the market"
     }
@@ -1564,7 +1566,7 @@
       "id": "legacy_labels",
       "question": "Did the earlier labels come from actual price moves?",
       "status": "fail",
-      "evidence": "Stored labels of the earlier news dataset agree with the real next-day move on 46.4% of 474 matched rows (p = 0.13 against 50%).",
+      "evidence": "Stored labels of the earlier news dataset agree with the real next-day move on 45.4% of 474 matched rows (p = 0.05 against 50%).",
       "how_the_app_answers": "Labels are now computed only from prices: the sign of the next-day excess return over the market, optionally with a dead zone."
     },
     {
@@ -1645,5 +1647,12 @@
       "how_the_app_answers": "Ablation compares price, news, and combined feature sets on identical folds."
     }
   ],
-  "runtime_sec": 21.4
+  "runtime_sec": 21.9,
+  "data_sources": {
+    "prices": "Yahoo daily prices (stock_prices.csv)"
+  },
+  "settings": {
+    "news_tz": "UTC",
+    "source": "yahoo"
+  }
 }

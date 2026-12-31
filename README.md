@@ -21,6 +21,28 @@ cd ../frontend && npm install && npm start       # dashboard on :3000
 
 Without `--fetch` the study runs on whatever data is already in `backend/data`.
 
+### Using the live Mubasher TDWL data
+
+The live pipeline writes Tadawul prices to `data/processed/ohlc_tdwl.csv`
+(`scripts/fetch_mubasher_ohlc.py`) and news and announcements to
+`data/ingested/tdwl_news_announcements.parquet`
+(`scripts/fetch_tdwl_news_announcements.py`).  When those files exist the study
+uses them automatically:
+
+```bash
+python scripts/run_validation_study.py --source mubasher                     # timestamps as tagged (UTC)
+python scripts/run_validation_study.py --source mubasher --news-tz Asia/Riyadh --out data/validation_riyadh
+```
+
+The ingester tags Mubasher timestamps as UTC without checking the feed's clock.
+Running both ways shows whether any news effect depends on that assumption,
+because a three-hour error moves items across the 15:00 close.
+
+The live signal page (`NewsSignalPanel`) and `scripts/train_all_models.py`
+are a demonstration.  The training script's default stratified random split
+mixes future days into training, so its scores are an upper bound; the thesis
+results come only from the walk-forward study.
+
 ## Validity Lab
 
 `backend/src/research/` is a leakage-safe evaluation framework:
