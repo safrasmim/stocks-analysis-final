@@ -82,6 +82,37 @@ def main():
                 cells.append(f"{pct(c.get('mean'), 2)} (p {num(c.get('p'))})")
             rows.append(cells)
         md += [table(["Events", "n", "Days -5 to -1", "Day 0", "Day +1", "Days +2 to +5"], rows), ""]
+    nr = r.get("news_reaction")
+    if nr and nr.get("visibility"):
+        import math
+        md += [f"## Is news visible on the day it lands? ({nr['n_events']} news days against "
+               f"{nr['n_control_days']} quiet days; p compares days of the same date)", ""]
+        rows = []
+        for x in nr["visibility"]:
+            mz, rg, lv, gz = x["move_z"], x["rng_ratio"], x["log_vol_ratio"], x.get("gap_z")
+            rows.append([x["group"], x["n"],
+                         f"{mz['event_mean']:.2f} vs {mz['control_mean']:.2f} (p {num(mz['p'])})",
+                         f"{gz['event_mean']:.2f} vs {gz['control_mean']:.2f} (p {num(gz['p'])})" if gz else "n/a",
+                         f"{rg['event_mean']:.2f} vs {rg['control_mean']:.2f} (p {num(rg['p'])})",
+                         f"{math.exp(lv['event_mean']):.2f}x vs {math.exp(lv['control_mean']):.2f}x (p {num(lv['p'])})"])
+        md += [table(["Group", "n", "Move size (vol units)", "Opening jump", "Range vs median", "Volume vs median"],
+                     rows), ""]
+        if nr.get("direction"):
+            md += [f"## Results announcements by profit direction ({nr['results_with_profit_direction']} with a "
+                   "direction in the text; excess returns, p from date averages)", ""]
+            rows = []
+            for x in nr["direction"]:
+                rows.append([x["group"], x["n"]] + [f"{pct(x[k].get('mean'), 2)} (p {num(x[k].get('p'))})"
+                            for k in ("days_-5_to_-1", "open_gap", "reaction_day", "next_day", "days_+2_to_+5")])
+            sp = nr.get("spread") or {}
+            if sp:
+                rows.append(["up minus down", ""] + ["n/a"] + [
+                    f"{pct(sp[k]['up_minus_down'], 2)} (p {num(sp[k]['p'])})" if k in sp else "n/a"
+                    for k in ("open_gap", "reaction_day", "next_day", "days_+2_to_+5")])
+            md += [table(["Profit", "n", "Days -5 to -1", "Opening jump", "Reaction day", "Next day",
+                          "Days +2 to +5"], rows), ""]
+    elif nr and nr.get("skipped"):
+        md += ["## News reaction", "", f"Skipped: {nr['skipped']}", ""]
     md += ["## Examiner questions", "",
            table(["Question", "Status", "Evidence"],
                  [[q["question"], q["status"], q["evidence"].replace("|", "/")] for q in r["examiner_questions"]]), ""]

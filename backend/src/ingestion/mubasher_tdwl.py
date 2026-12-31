@@ -53,6 +53,8 @@ class ParsedItem:
     headline: str
     published_at: datetime
     raw_datetime: str
+    body: str = ""      # full text, when the feed sends one
+    extra: str = ""     # every other field the feed sends, as JSON, so nothing is lost
 
 
 def _parse_datetime(raw: str) -> datetime:
@@ -157,6 +159,8 @@ def parse_mix2_items(payload: dict, *, item_type: str, allowed_tickers=None) -> 
     records    = dat_section.get(data_key, [])
 
     # Header is a pipe-delimited STRING e.g. "ID|DT|E|S|HED|..."
+    if isinstance(header_raw, list):        # some responses send the header as a list
+        header_raw = "|".join(str(h) for h in header_raw)
     if not isinstance(header_raw, str) or not header_raw.strip():
         raise ValueError(f"HED.{data_key} is not a non-empty string header")
     if not isinstance(records, list):
@@ -179,6 +183,9 @@ def parse_mix2_items(payload: dict, *, item_type: str, allowed_tickers=None) -> 
     idx_l   = col("L")
     # PRV absent in both RT=25/27; fall back to SRC (announcements) or CREUSR (news)
     idx_prv = col("PRV", "SRC", "CREUSR")
+    # Body text, when the feed carries it. The field name is not documented, so
+    # the usual candidates are tried; scripts/probe_news_fields.py prints the header.
+    idx_body = col("BODY", "BDY", "DES", "DESC", "TXT", "DET", "CNT", "SUM", "STR", "ABS", "NWS")
 
     # Abort early if essential columns are missing
     missing = [name for name, idx in [("ID", idx_id), ("DT", idx_dt),
@@ -194,6 +201,7 @@ def parse_mix2_items(payload: dict, *, item_type: str, allowed_tickers=None) -> 
     max_required = max(v for v in [idx_id, idx_dt, idx_e, idx_s, idx_hed, idx_l, idx_prv]
                        if v is not None)
 
+    used = {i for i in (idx_id, idx_dt, idx_e, idx_s, idx_hed, idx_l, idx_prv, idx_body) if i is not None}
     rows = []
     for raw_record in records:
         if not isinstance(raw_record, str):
@@ -233,6 +241,10 @@ def parse_mix2_items(payload: dict, *, item_type: str, allowed_tickers=None) -> 
             headline     = safe(idx_hed),
             published_at = published_at,
             raw_datetime = parts[idx_dt].strip(),
+            body         = safe(idx_body),
+            extra        = json.dumps({name: parts[i].strip()[:4000] for i, name in enumerate(header)
+                                       if i < len(parts) and i not in used and parts[i].strip()},
+                                      ensure_ascii=False),
         ))
 
     return rows
@@ -270,7 +282,8 @@ def fetch_latest(*, rt, config, item_type, allowed_tickers=None, session=None, c
 def _load_existing(store_path: Path) -> pd.DataFrame:
     if not store_path.exists():
         return pd.DataFrame(columns=["item_id","item_type","exchange","ticker","provider",
-                                     "language","headline","published_at","raw_datetime","fetched_at"])
+                                     "language","headline","published_at","raw_datetime","fetched_at",
+                                     "body","extra"])
     frame = pd.read_parquet(store_path) if store_path.suffix == ".parquet" else pd.read_csv(store_path)
     if "published_at" in frame.columns:
         frame["published_at"] = pd.to_datetime(frame["published_at"], utc=True, errors="coerce")
@@ -287,6 +300,7 @@ def upsert_incremental_items(new_items: list, *, store_path: Path) -> pd.DataFra
         "ticker": item.ticker, "provider": item.provider, "language": item.language,
         "headline": item.headline, "published_at": item.published_at,
         "raw_datetime": item.raw_datetime, "fetched_at": datetime.now(timezone.utc),
+        "body": item.body, "extra": item.extra,
     } for item in new_items])
     combined = pd.concat([existing, incoming], ignore_index=True)
     combined["published_at"] = pd.to_datetime(combined["published_at"], utc=True, errors="coerce")

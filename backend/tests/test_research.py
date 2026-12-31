@@ -207,3 +207,40 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn(); print("ok", name)
+
+
+def test_profit_change_extractor_english_and_arabic():
+    from src.research.earnings import extract
+    assert extract("Net profit after Zakat and tax increased by 23.4%")["profit_change_pct"] == 23.4
+    assert extract("a 12% decline in net profit")["profit_sign"] == -1
+    lv = extract("Net profit of SAR 410 million compared to SAR 352 million")
+    assert lv["profit_sign"] == 1 and abs(lv["profit_change_pct"] - 16.48) < 0.01
+    assert extract("Net loss of SAR 20 million compared to a net profit of SAR 15 million")["profit_sign"] == -1
+    assert extract("تراجع صافي الأرباح بنسبة 7.5٪")["profit_sign"] == -1
+    neutral = extract("XYZ announces its interim financial results for the period ending 2026-09-30")
+    assert neutral["is_results"] and neutral["profit_sign"] == 0
+    assert not extract("Board recommends a cash dividend of SAR 1 per share")["is_results"]
+
+
+def test_reaction_study_finds_planted_move_and_direction():
+    from src.research.reaction import run_reaction
+    p = _prices(400, tickers=("A", "B", "C", "D", "E"), seed=3)
+    rng = np.random.default_rng(0)
+    p = p.sort_values(["ticker", "Date"]).reset_index(drop=True)
+    p["Open"] = p["Close"].shift(1).fillna(p["Close"]); p["High"] = p[["Open", "Close"]].max(axis=1) * 1.01
+    p["Low"] = p[["Open", "Close"]].min(axis=1) * 0.99; p["Volume"] = 1e6
+    rows = []
+    for i in rng.choice(np.arange(80, len(p) - 10), 120, replace=False):
+        tk = p.at[i, "ticker"]
+        if p.at[i - 1, "ticker"] != tk:
+            continue
+        s = rng.choice([1, -1])
+        later = (p.index >= i) & (p["ticker"] == tk)
+        p.loc[later, ["Open", "High", "Low", "Close"]] *= 1 + 0.03 * s
+        p.loc[i, "Volume"] = 4e6
+        rows.append({"ticker": tk, "published_at": (p.at[i, "Date"] + pd.Timedelta(hours=4)).tz_localize("UTC"),
+                     "text": f"Net profit {'rose' if s > 0 else 'fell'} 20%", "body": "", "date_only": False})
+    r = run_reaction(p, pd.DataFrame(rows))
+    allv = r["visibility"][0]
+    assert allv["move_z"]["p"] < 0.01 and allv["log_vol_ratio"]["p"] < 0.01
+    assert r["spread"]["reaction_day"]["up_minus_down"] > 0.03 and r["spread"]["reaction_day"]["p"] < 0.01

@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 
-from . import alignment, backtest, baselines, data_audit, event_study, leakage, robustness, stats_tests
+from . import alignment, backtest, baselines, data_audit, event_study, leakage, reaction, robustness, stats_tests
 from .features_price import PRICE_FEATURES, add_price_features, assert_no_lookahead
 from .labels import add_targets, make_returns
 from .metrics import classification_report
@@ -348,6 +348,12 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
     # 7. Event study of the real news, when supplied
     if news is not None and len(news):
         report["event_study"] = event_study.run_event_study(prices, news, market)
+        # Is news visible on the day it lands (size, gap, range, volume), and does
+        # the profit direction in results announcements move prices?
+        try:
+            report["news_reaction"] = reaction.run_reaction(prices, news)
+        except Exception as e:                                   # noqa: BLE001
+            report["news_reaction"] = {"skipped": f"{type(e).__name__}: {e}"}
     if news is not None and "fb_tone" in news.columns:
         cov = float(news["fb_tone"].notna().mean())
         model = news["fb_model"].dropna().iloc[0] if "fb_model" in news.columns and news["fb_model"].notna().any() else "FinBERT"
@@ -579,6 +585,25 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
             "that share a date.",
             "A market-model event study with the same timing rule separates the price reaction to "
             "news from the next-day return the forecasting models try to predict.")
+    nr = r.get("news_reaction")
+    if nr and nr.get("visibility"):
+        allv = nr["visibility"][0]
+        f2 = lambda v: "n/a" if v is None else f"{v:.3g}"
+        mz, lv = allv["move_z"], allv["log_vol_ratio"]
+        sp = nr.get("spread", {}).get("reaction_day")
+        nx = nr.get("spread", {}).get("next_day")
+        ev = (f"{nr['n_events']} news days. Size of the excess move, in units of the stock's own volatility, "
+              f"{mz['event_mean']:.2f} on news days against {mz['control_mean']:.2f} on quiet days of the "
+              f"same dates (p = {f2(mz['p'])}); volume {np.exp(lv['event_mean']):.2f}x its recent median "
+              f"against {np.exp(lv['control_mean']):.2f}x (p = {f2(lv['p'])}).")
+        ev += (f" Results with the profit direction in the text: {nr['results_with_profit_direction']}"
+               + (f"; rising minus falling profit on the reaction day {sp['up_minus_down'] * 100:+.2f}% "
+                  f"(p = {f2(sp['p'])}), the next day {nx['up_minus_down'] * 100:+.2f}% (p = {f2(nx['p'])})."
+                  if sp and nx else "; too few to compare."))
+        add("news_reaction", "Is news visible in prices at all, even if it does not predict the next day?",
+            "info", ev,
+            "News is tested where the market reacts, on the day it lands: size of the move, opening jump, "
+            "range and volume against quiet days, and the signed reaction to the profit change.")
     elif not has_news:
         add("announcement_effect", "Do announcements move prices, and is anything left by the next day?",
             "open", "No real news supplied yet.",
