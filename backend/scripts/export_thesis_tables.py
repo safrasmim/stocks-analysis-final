@@ -42,7 +42,8 @@ def main():
     if c and c.get("n"):
         md += [f"News clock check (Riyadh time, {c['n']} items): {c['share_00_06_riyadh']:.0%} between 00:00 and 06:00, "
                f"{c['share_fri_sat']:.0%} on Friday or Saturday, {c['share_in_trading_hours']:.0%} in trading hours, "
-               f"{c['share_after_15_00_cutoff']:.0%} after the 15:00 cutoff.", ""]
+               f"{c['share_after_15_00_cutoff']:.0%} after the 15:00 cutoff; "
+               f"{c.get('date_only_moved_to_23_59', 0)} date-only stamps placed at 23:59.", ""]
 
     md += ["## Out-of-sample benchmark", ""]
     rows = []

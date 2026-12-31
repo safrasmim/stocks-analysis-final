@@ -63,6 +63,17 @@ def mubasher_news_to_events(path, source_tz: str = "UTC") -> pd.DataFrame:
         "source": df.get("item_type", pd.Series("mubasher", index=df.index)).astype(str),
     })
     out = out.dropna(subset=["published_at"])
+    # A stamp of exactly midnight in the source clock usually means the feed kept
+    # only the date. Such an item could have been published after the close, so
+    # it is placed at 23:59 Riyadh on that date: it can then only affect the next
+    # session, which never lets the model see news before it was public.
+    local = out["published_at"].dt.tz_convert(source_tz)
+    date_only = (local.dt.hour == 0) & (local.dt.minute == 0) & (local.dt.second == 0)
+    if date_only.any():
+        moved = (local[date_only].dt.tz_localize(None).dt.normalize()
+                 + pd.Timedelta(hours=23, minutes=59)).dt.tz_localize("Asia/Riyadh").dt.tz_convert("UTC")
+        out.loc[date_only, "published_at"] = moved
+    out["date_only"] = date_only.values
     out = out[out["text"].str.strip().str.len() > 0]
     return out.drop_duplicates(["ticker", "published_at", "text"]).reset_index(drop=True)
 
@@ -85,6 +96,7 @@ def news_clock_check(events: pd.DataFrame) -> dict:
     weekend = t.dt.dayofweek.isin([4, 5])
     return {
         "n": int(len(t)),
+        "date_only_moved_to_23_59": int(events["date_only"].sum()) if "date_only" in events else 0,
         "share_00_06_riyadh": round(float(night.mean()), 3),
         "share_fri_sat": round(float(weekend.mean()), 3),
         "share_in_trading_hours": round(float(trading.mean()), 3),
