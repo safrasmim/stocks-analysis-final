@@ -52,6 +52,12 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
         sources["prices"] = "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)"
         sources["corporate_actions"] = (f"{len(ca)} opening gaps beyond the 10% daily limit back-adjusted: "
                                         + ", ".join(f"{e['ticker']} {e['date']} x{e['factor']}" for e in ca[:20])) if ca else "none found"
+        sus = px.attrs.get("suspect_days", [])
+        if sus:
+            sources["suspect_price_days"] = "; ".join(
+                f"{d['date']}: {d['stocks_gapping']} stocks gap beyond the daily limit at once "
+                f"({', '.join(f'{t} x{r}' for t, r in d['gaps'].items())}), likely a data error, not adjusted"
+                for d in sus)
         news = None
         if mub["news"] is not None:
             ev = mubasher_news_to_events(mub["news"], news_tz)

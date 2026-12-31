@@ -175,6 +175,19 @@ def test_corporate_action_gap_is_back_adjusted():
     assert abs(r["Close"].iloc[-1] - c[-1]) < 1e-9     # latest prices unchanged
 
 
+def test_market_wide_gap_is_flagged_not_adjusted():
+    import numpy as np
+    from src.research.adapters import adjust_corporate_actions
+    d = pd.date_range("2025-01-01", periods=30, freq="B")
+    frames = []
+    for t, f in (("A", 0.7), ("B", 1.2), ("C", 0.8)):
+        c = np.linspace(100, 110, 30); c[15:] = c[15:] * f
+        frames.append(pd.DataFrame({"Date": d, "Open": c, "High": c, "Low": c, "Close": c,
+                                    "Volume": 1000.0, "ticker": t}))
+    r = adjust_corporate_actions(pd.concat(frames))
+    assert r.attrs["corporate_actions"] == [] and len(r.attrs["suspect_days"]) == 1
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -46,6 +46,11 @@ def main():
     }).dropna()
     eligible = stats[stats["days"] >= a.min_days].sort_values("median_value_sar", ascending=False)
     chosen = eligible.head(a.top)
+    if chosen.empty:
+        longest = int(stats["days"].max()) if len(stats) else 0
+        raise SystemExit(f"No stock has {a.min_days} trading days in {a.ohlc}; the longest has {longest}. "
+                         "The price file is too short: check that fetch_mubasher_ohlc.py downloaded the "
+                         "older dates (scripts/diagnose_mubasher.py shows why it did not), or lower --min-days.")
 
     known = load_universe()
     tickers = {t: {"name": known.get(t, {}).get("name", t),

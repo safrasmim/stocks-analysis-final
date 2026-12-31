@@ -53,36 +53,46 @@ CORPORATE_ACTION_GAP = 0.105
 
 
 def adjust_corporate_actions(prices: pd.DataFrame, gap: float = CORPORATE_ACTION_GAP,
-                             skip_first_days: int = 5) -> pd.DataFrame:
+                             skip_first_days: int = 5, market_wide: int = 3) -> pd.DataFrame:
     """Back-adjust prices for opening gaps beyond the daily limit.
 
     For each such day the earlier prices are multiplied by open_t / close_{t-1}
     and earlier volumes divided by it, the same way data vendors adjust for
     bonus issues. The first few days of a stock's history are skipped because
-    new listings trade with wider limits. The adjustments are listed in
-    prices.attrs["corporate_actions"].
+    new listings trade with wider limits. When `market_wide` or more stocks
+    gap on the same day, that is a data problem (a bad file, a changed
+    instrument id or price scale), not a set of corporate actions, so those
+    days are not adjusted and are reported in attrs["suspect_days"] instead.
     """
-    out = []
-    events = []
+    cand = []
+    for tkr, g in prices.groupby("ticker", sort=False):
+        g = g.sort_values("Date")
+        ratio = g["Open"] / g["Close"].shift(1)
+        for k, (i, r) in enumerate(ratio.items()):
+            if k >= skip_first_days and pd.notna(r) and r > 0 and abs(r - 1) > gap:
+                cand.append((tkr, pd.Timestamp(g.at[i, "Date"]), float(r)))
+    per_day = pd.Series([d for _, d, _ in cand]).value_counts() if cand else pd.Series(dtype=int)
+    bad_days = set(per_day[per_day >= market_wide].index)
+    adjust = {(t, d): r for t, d, r in cand if d not in bad_days}
+
+    out, events = [], []
     for tkr, g in prices.groupby("ticker", sort=False):
         g = g.sort_values("Date").copy()
         factor = pd.Series(1.0, index=g.index)
-        prev_close = g["Close"].shift(1)
-        ratio = g["Open"] / prev_close
-        idx = list(g.index)
-        for k, i in enumerate(idx):
-            if k < skip_first_days or not pd.notna(ratio[i]) or ratio[i] <= 0:
-                continue
-            if abs(ratio[i] - 1) > gap:
-                factor.loc[idx[:k]] *= ratio[i]
-                events.append({"ticker": tkr, "date": str(pd.Timestamp(g.at[i, "Date"]).date()),
-                               "factor": round(float(ratio[i]), 4)})
+        for i in g.index:
+            key = (tkr, pd.Timestamp(g.at[i, "Date"]))
+            if key in adjust:
+                factor.loc[g.index[g["Date"] < g.at[i, "Date"]]] *= adjust[key]
+                events.append({"ticker": tkr, "date": str(key[1].date()), "factor": round(adjust[key], 4)})
         for c in ("Open", "High", "Low", "Close"):
             g[c] = g[c] * factor
         g["Volume"] = g["Volume"] / factor
         out.append(g)
     res = pd.concat(out).sort_values(["ticker", "Date"]).reset_index(drop=True) if out else prices
     res.attrs["corporate_actions"] = events
+    res.attrs["suspect_days"] = [{"date": str(d.date()), "stocks_gapping": int(per_day[d]),
+                                  "gaps": {t: round(r, 4) for t, dd, r in cand if dd == d}}
+                                 for d in sorted(bad_days)]
     return res
 
 
