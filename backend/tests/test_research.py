@@ -188,6 +188,21 @@ def test_market_wide_gap_is_flagged_not_adjusted():
     assert r.attrs["corporate_actions"] == [] and len(r.attrs["suspect_days"]) == 1
 
 
+def test_finbert_scores_attach_by_ticker_and_text():
+    import hashlib, tempfile
+    from pathlib import Path
+    from src.research.adapters import attach_finbert
+    ev = pd.DataFrame({"ticker": ["1120", "2010"], "text": ["A profit rise", "A loss"],
+                       "published_at": pd.to_datetime(["2025-01-05 08:00", "2025-01-06 08:00"], utc=True)})
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "ingested").mkdir()
+        key = hashlib.sha1("1120|A profit rise".encode()).hexdigest()
+        pd.DataFrame({"key": [key], "fb_pos": [0.9], "fb_neg": [0.05], "fb_tone": [0.85]}).to_csv(
+            Path(d) / "ingested" / "news_finbert.csv", index=False)
+        out = attach_finbert(ev, d)
+    assert out.loc[0, "fb_tone"] == 0.85 and pd.isna(out.loc[1, "fb_tone"])
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

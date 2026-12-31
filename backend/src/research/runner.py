@@ -12,7 +12,8 @@ from typing import Dict, Optional
 
 import pandas as pd
 
-from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices, news_clock_check
+from .adapters import (attach_finbert, find_mubasher, mubasher_news_to_events,
+                       mubasher_ohlc_to_prices, news_clock_check)
 from .study import _clean, run_study
 
 
@@ -72,6 +73,7 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
         if mub["news"] is not None:
             ev = mubasher_news_to_events(mub["news"], news_tz)
             clock = news_clock_check(ev)
+            ev = attach_finbert(ev, data_dir)
             news = str(work / "news_tdwl.csv")
             ev.to_csv(news, index=False)
             sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"
@@ -91,6 +93,7 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
             work.mkdir(parents=True, exist_ok=True)
             ev = mubasher_news_to_events(mub["news"], news_tz)
             clock = news_clock_check(ev)
+            ev = attach_finbert(ev, data_dir)
             news = str(work / "news_tdwl.csv")
             ev.to_csv(news, index=False)
             sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"

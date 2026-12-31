@@ -41,6 +41,7 @@ EVENT_PATTERNS = {
 }
 
 NEWS_FEATURES = ["lex_pos", "lex_neg", "lex_unc", "lex_tone", *EVENT_PATTERNS.keys()]
+FINBERT_FEATURES = ["fb_pos", "fb_neg", "fb_tone"]
 
 
 def _tok(t: str) -> List[str]:
