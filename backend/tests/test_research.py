@@ -160,6 +160,21 @@ def test_prototype_dataset_audit_flags_twins_and_label_feature():
     assert a["random_split"]["test_rows_with_same_stock_day_in_train"] > 0.3
     assert a["label_written_into_feature"] and len(a["flags"]) == 3
 
+def test_corporate_action_gap_is_back_adjusted():
+    import numpy as np
+    from src.research.adapters import adjust_corporate_actions
+    d = pd.date_range("2025-01-01", periods=30, freq="B")
+    c = np.linspace(100, 110, 30)
+    c[15:] = c[15:] / 1.25                      # 1-for-4 bonus issue on day 15
+    v = np.full(30, 1000.0)
+    df = pd.DataFrame({"Date": d, "Open": c, "High": c, "Low": c, "Close": c, "Volume": v, "ticker": "X"})
+    df.loc[20, "Open"] = df.loc[19, "Close"] * 1.09   # a normal 9% gap stays
+    r = adjust_corporate_actions(df)
+    assert len(r.attrs["corporate_actions"]) == 1
+    assert r["Close"].pct_change().abs().max() < 0.02
+    assert abs(r["Close"].iloc[-1] - c[-1]) < 1e-9     # latest prices unchanged
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

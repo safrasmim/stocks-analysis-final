@@ -46,8 +46,12 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
         work = data_dir / "validation" / "_inputs"
         work.mkdir(parents=True, exist_ok=True)
         prices = work / "prices_tdwl.csv"
-        mubasher_ohlc_to_prices(mub["ohlc"]).to_csv(prices, index=False)
+        px = mubasher_ohlc_to_prices(mub["ohlc"])
+        px.to_csv(prices, index=False)
+        ca = px.attrs.get("corporate_actions", [])
         sources["prices"] = "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)"
+        sources["corporate_actions"] = (f"{len(ca)} opening gaps beyond the 10% daily limit back-adjusted: "
+                                        + ", ".join(f"{e['ticker']} {e['date']} x{e['factor']}" for e in ca[:20])) if ca else "none found"
         news = None
         if mub["news"] is not None:
             ev = mubasher_news_to_events(mub["news"], news_tz)

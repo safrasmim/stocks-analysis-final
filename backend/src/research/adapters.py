@@ -40,7 +40,50 @@ def mubasher_ohlc_to_prices(path) -> pd.DataFrame:
         "ticker": df["ticker"].astype(str).str.replace(r"\.SR$", "", regex=True),
     })
     out = out.dropna(subset=["Close"]).drop_duplicates(["ticker", "Date"], keep="last")
-    return out.sort_values(["ticker", "Date"]).reset_index(drop=True)
+    out = out.sort_values(["ticker", "Date"]).reset_index(drop=True)
+    return adjust_corporate_actions(out)
+
+
+# Tadawul limits a stock to +-10% a day, so an opening gap well beyond that from
+# the previous close can only come from a corporate action (bonus shares, a
+# split, a rights issue) that the exchange applied to the reference price.
+# Mubasher's minute bars are not adjusted, so without this step such a gap
+# looks like a huge one-day return, which the models would learn as reversal.
+CORPORATE_ACTION_GAP = 0.105
+
+
+def adjust_corporate_actions(prices: pd.DataFrame, gap: float = CORPORATE_ACTION_GAP,
+                             skip_first_days: int = 5) -> pd.DataFrame:
+    """Back-adjust prices for opening gaps beyond the daily limit.
+
+    For each such day the earlier prices are multiplied by open_t / close_{t-1}
+    and earlier volumes divided by it, the same way data vendors adjust for
+    bonus issues. The first few days of a stock's history are skipped because
+    new listings trade with wider limits. The adjustments are listed in
+    prices.attrs["corporate_actions"].
+    """
+    out = []
+    events = []
+    for tkr, g in prices.groupby("ticker", sort=False):
+        g = g.sort_values("Date").copy()
+        factor = pd.Series(1.0, index=g.index)
+        prev_close = g["Close"].shift(1)
+        ratio = g["Open"] / prev_close
+        idx = list(g.index)
+        for k, i in enumerate(idx):
+            if k < skip_first_days or not pd.notna(ratio[i]) or ratio[i] <= 0:
+                continue
+            if abs(ratio[i] - 1) > gap:
+                factor.loc[idx[:k]] *= ratio[i]
+                events.append({"ticker": tkr, "date": str(pd.Timestamp(g.at[i, "Date"]).date()),
+                               "factor": round(float(ratio[i]), 4)})
+        for c in ("Open", "High", "Low", "Close"):
+            g[c] = g[c] * factor
+        g["Volume"] = g["Volume"] / factor
+        out.append(g)
+    res = pd.concat(out).sort_values(["ticker", "Date"]).reset_index(drop=True) if out else prices
+    res.attrs["corporate_actions"] = events
+    return res
 
 
 def mubasher_news_to_events(path, source_tz: str = "UTC") -> pd.DataFrame:

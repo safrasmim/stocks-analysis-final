@@ -3,7 +3,7 @@ fetch_mubasher_ohlc.py  --  download + parse Mubasher OHLC ZIPs
 Requires data/processed/sid_map.json (run build_sid_map.py first)
 
 Usage:
-    python scripts/fetch_mubasher_ohlc.py --start 2025-09-01
+    python scripts/fetch_mubasher_ohlc.py --start 2022-01-01
 """
 
 import argparse
@@ -146,7 +146,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     p = argparse.ArgumentParser()
-    p.add_argument("--start", default="2025-09-01")
+    p.add_argument("--start", default="2022-01-01")
     p.add_argument("--end", default=datetime.now().strftime("%Y-%m-%d"))
     p.add_argument("--output", default=str(OUT_PATH))
     p.add_argument("--sleep", type=float, default=0.3)

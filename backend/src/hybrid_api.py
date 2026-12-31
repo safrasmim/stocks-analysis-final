@@ -44,8 +44,9 @@ REGISTRY_FILE = REGISTRY_DIR / "ticker_registry.json"
 _SECTOR_ALIAS = {"Petrochemicals": "Materials", "Mining": "Materials",
                  "Telecommunications": "Telecom", "Financial Services": "Banking"}
 try:
-    from .config import TICKERS as _CONFIG_TICKERS
-except Exception:  # config needs pydantic-settings; keep the module importable without it
+    from .universe import load_universe as _load_universe
+    _CONFIG_TICKERS = _load_universe()
+except Exception:
     _CONFIG_TICKERS = {}
 DEFAULT_TICKERS = {
     code: {"name": info.get("name", code),
@@ -155,7 +156,12 @@ def load_ohlc() -> pd.DataFrame:
     for path in (PROCESSED_DIR / "ohlc_tdwl.csv", DATA_DIR / "stock_prices_full.csv", DATA_DIR / "stock_prices.csv"):
         if not path.exists():
             continue
-        df = pd.read_csv(path)
+        if path.name == "ohlc_tdwl.csv":
+            # Mubasher bars are unadjusted; reuse the study's corporate-action adjustment.
+            from .research.adapters import mubasher_ohlc_to_prices
+            df = mubasher_ohlc_to_prices(path)
+        else:
+            df = pd.read_csv(path)
         df.columns = [str(c).strip().lower() for c in df.columns]
         if "date" not in df.columns or "ticker" not in df.columns or "close" not in df.columns:
             continue

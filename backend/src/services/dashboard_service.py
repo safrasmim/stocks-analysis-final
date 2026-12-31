@@ -22,7 +22,7 @@ DEFAULT_TICKERS = {
     "1120": {"name": "Al Rajhi Bank", "sector": "Banking", "description": "Large-cap Saudi banking exposure."},
     "2010": {"name": "SABIC", "sector": "Materials", "description": "Petrochemicals and industrial materials."},
     "2222": {"name": "Saudi Aramco", "sector": "Energy", "description": "Energy/oil macro sensitivity."},
-    "4110": {"name": "Tawuniya", "sector": "Insurance", "description": "Insurance and defensive financial exposure."},
+    "4110": {"name": "Batic", "sector": "General", "description": "Batic Investments and Logistics."},
     "7010": {"name": "STC", "sector": "Telecom", "description": "Telecom and digital services exposure."},
     "4003": {"name": "eXtra", "sector": "Consumer", "description": "Consumer/electronics retail exposure."},
     "4004": {"name": "Dallah Healthcare", "sector": "Healthcare", "description": "Healthcare defensive exposure."},

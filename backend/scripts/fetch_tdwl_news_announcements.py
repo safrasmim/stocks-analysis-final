@@ -24,7 +24,10 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.config import DATA_DIR, TICKERS
+from src.config import DATA_DIR
+from src.universe import load_universe
+
+TICKERS = load_universe()
 from src.ingestion.mubasher_tdwl import (
     ANN_CHUNK_DAYS, NEWS_CHUNK_DAYS,
     MubasherRequestConfig,

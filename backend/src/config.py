@@ -79,9 +79,9 @@ TICKERS: Dict[str, Dict[str, str]] = {
         "description": "Islamic banking and financial services",
     },
     "4325": {
-        "name":        "MASAR",
-        "sector":      "Financial Services",
-        "description": "MASAR Leasing and Financing Company",
+        "name":        "Umm Al Qura (Masar)",
+        "sector":      "Real Estate",
+        "description": "Umm Al Qura for Development and Construction, developer of the Masar destination in Makkah",
     },
     "2222": {
         "name":        "Saudi Aramco",
@@ -94,9 +94,10 @@ TICKERS: Dict[str, Dict[str, str]] = {
         "description": "Saudi Arabian Mining Company",
     },
     "4110": {
-        "name":        "TAWUNIYA",
-        "sector":      "Insurance",
-        "description": "Largest insurance company on Tadawul",
+        # 4110 is Batic. Tawuniya trades as 8010; the earlier label was wrong.
+        "name":        "Batic",
+        "sector":      "Logistics",
+        "description": "Batic Investments and Logistics",
     },
 }
 

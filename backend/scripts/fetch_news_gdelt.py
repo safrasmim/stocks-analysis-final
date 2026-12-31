@@ -35,7 +35,7 @@ QUERIES = {
     "4325": '("Masar" AND Saudi)',
     "2222": '(Aramco)',
     "1211": '(Maaden OR "Saudi Arabian Mining")',
-    "4110": '(Tawuniya)',
+    "4110": '(Batic)',
 }
 
 

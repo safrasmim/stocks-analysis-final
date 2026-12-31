@@ -3,10 +3,10 @@ export const TICKERS = [
   { code: "2010", name: "SABIC",          sector: "Petrochemicals",    description: "Saudi Basic Industries Corporation" },
   { code: "7010", name: "STC",            sector: "Telecom",           description: "Saudi Telecom Company" },
   { code: "1150", name: "Alinma Bank",    sector: "Banking",           description: "Islamic banking and financial services" },
-  { code: "4325", name: "MASAR",          sector: "Financial Services",description: "MASAR Leasing and Financing Company" },
+  { code: "4325", name: "Umm Al Qura (Masar)", sector: "Real Estate", description: "Umm Al Qura for Development and Construction" },
   { code: "2222", name: "Saudi Aramco",   sector: "Energy",            description: "Largest company on Tadawul by market cap" },
   { code: "1211", name: "Ma'aden",        sector: "Mining",            description: "Saudi Arabian Mining Company" },
-  { code: "4110", name: "TAWUNIYA",       sector: "Insurance",         description: "Largest insurance company on Tadawul" },
+  { code: "4110", name: "Batic",          sector: "Logistics",         description: "Batic Investments and Logistics" },
 ];
 
 export const DEFAULT_TICKER   = "1120";
