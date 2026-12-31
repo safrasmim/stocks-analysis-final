@@ -17,7 +17,20 @@ from .study import _clean, run_study
 def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
                    dead_zone: float = 0.0, out: Optional[Path] = None) -> Dict:
     data_dir = Path(data_dir)
-    opt = lambda f: str(data_dir / f) if (data_dir / f).exists() else None
+    skipped = []
+
+    def opt(f, min_rows=2):
+        # A file that exists but holds (almost) no rows, such as one a failed
+        # download left behind, is treated as missing rather than crashing the study.
+        path = data_dir / f
+        if not path.exists():
+            return None
+        with open(path, "rb") as fh:
+            n = sum(1 for _ in fh) - 1
+        if n < min_rows:
+            skipped.append(f"{f} ({max(n, 0)} rows)")
+            return None
+        return str(path)
     mub = find_mubasher(data_dir)
     # Mubasher prices are used only with enough history for walk-forward folds
     # (the live OHLC feed often holds just a few months); otherwise Yahoo prices.
@@ -70,6 +83,8 @@ def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
     r = run_study(prices, out, opt("market_index.csv"), opt("macro_daily.csv"), news,
                   opt("raw_news_sample.csv"), opt("macro_indicators.csv"), dead_zone=dead_zone,
                   prototype_dataset_path=opt("processed/real_training_data.csv"))
+    if skipped:
+        sources["skipped_empty_files"] = ", ".join(dict.fromkeys(skipped))
     r["data_sources"] = sources
     r["settings"] = {**r.get("settings", {}), "news_tz": news_tz, "source": "mubasher" if use_mub else "yahoo"}
     (out / "validity_report.json").write_text(json.dumps(_clean(r), indent=2, default=str))

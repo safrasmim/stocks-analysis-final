@@ -59,6 +59,8 @@ def build_panel(prices: pd.DataFrame, market: Optional[pd.DataFrame] = None,
     panel = pf.merge(rets[["Date", "ticker", "ret", "fwd_ret"]], on=["Date", "ticker"], how="left")
 
     mkt = None
+    if market is not None and len(market.dropna(subset=["Close"])) < 2:
+        market = None  # empty index file: fall back to the equal-weight market proxy
     if market is not None:
         m = market.copy(); m["Date"] = pd.to_datetime(m["Date"]).dt.normalize()
         m = m.sort_values("Date")
