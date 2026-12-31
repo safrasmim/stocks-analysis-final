@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T04:43:11.534666+00:00",
+  "generated_at": "2026-12-31T05:11:30.727320+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -539,9 +539,9 @@
         "hi": 0.5461008230452674
       },
       "dm_vs_logistic_price": {
-        "stat": 0.41050578321425024,
-        "p_value": 0.681434962011324,
-        "mean_diff": 0.00036433040377330695
+        "stat": 0.4105057832142546,
+        "p_value": 0.6814349620113207,
+        "mean_diff": 0.0003643304037733109
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 128,
@@ -1546,6 +1546,228 @@
       "mean_accuracy": 0.5452510288065844,
       "mean_auc": 0.5534022715022295
     },
+    "multiple_testing": {
+      "n_tests": 7,
+      "alpha": 0.05,
+      "rows": [
+        {
+          "model": "baseline:reversal",
+          "p_raw": 0.0035797977745611886,
+          "p_holm": 0.02505858442192832,
+          "p_bh": 0.02505858442192832,
+          "significant_holm": true,
+          "significant_bh": true
+        },
+        {
+          "model": "random_forest:price",
+          "p_raw": 0.3059402537545528,
+          "p_holm": 1.0,
+          "p_bh": 0.670684010475879,
+          "significant_holm": false,
+          "significant_bh": false
+        },
+        {
+          "model": "gradient_boosting:price",
+          "p_raw": 0.3104461339749427,
+          "p_holm": 1.0,
+          "p_bh": 0.670684010475879,
+          "significant_holm": false,
+          "significant_bh": false
+        },
+        {
+          "model": "logistic:price",
+          "p_raw": 0.38324800598621656,
+          "p_holm": 1.0,
+          "p_bh": 0.670684010475879,
+          "significant_holm": false,
+          "significant_bh": false
+        },
+        {
+          "model": "baseline:majority",
+          "p_raw": 0.5016921325927071,
+          "p_holm": 1.0,
+          "p_bh": 0.7023689856297899,
+          "significant_holm": false,
+          "significant_bh": false
+        },
+        {
+          "model": "baseline:momentum_20",
+          "p_raw": 0.7565883336509702,
+          "p_holm": 1.0,
+          "p_bh": 0.8826863892594652,
+          "significant_holm": false,
+          "significant_bh": false
+        },
+        {
+          "model": "baseline:persistence",
+          "p_raw": 0.9994403520123966,
+          "p_holm": 1.0,
+          "p_bh": 0.9994403520123966,
+          "significant_holm": false,
+          "significant_bh": false
+        }
+      ]
+    },
+    "calibration": {
+      "logistic:price": {
+        "n": 2430,
+        "ece": 0.01988089153278984,
+        "prediction_range": 0.14077137398225115,
+        "bins": [
+          {
+            "mean_predicted": 0.44053892093137487,
+            "observed_up": 0.4403292181069959,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4533349582829617,
+            "observed_up": 0.46502057613168724,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4584782535740048,
+            "observed_up": 0.5185185185185185,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.46270648368718187,
+            "observed_up": 0.45267489711934156,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4666538502960284,
+            "observed_up": 0.46502057613168724,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4703501926802581,
+            "observed_up": 0.4609053497942387,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4741222355123826,
+            "observed_up": 0.4609053497942387,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.47840006529623463,
+            "observed_up": 0.45267489711934156,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4836326989315987,
+            "observed_up": 0.43209876543209874,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.495000427146079,
+            "observed_up": 0.5102880658436214,
+            "n": 243
+          }
+        ]
+      },
+      "gradient_boosting:price": {
+        "n": 2430,
+        "ece": 0.03737917479231752,
+        "prediction_range": 0.49138914562587543,
+        "bins": [
+          {
+            "mean_predicted": 0.3818474800707331,
+            "observed_up": 0.4403292181069959,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.42402686358764713,
+            "observed_up": 0.42386831275720166,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.4399625917970072,
+            "observed_up": 0.5102880658436214,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.45084334556093164,
+            "observed_up": 0.448559670781893,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.46127594036336067,
+            "observed_up": 0.4444444444444444,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.472384145996604,
+            "observed_up": 0.49794238683127573,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.48512025947501264,
+            "observed_up": 0.4609053497942387,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.5017497575995101,
+            "observed_up": 0.49794238683127573,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.5248477294739683,
+            "observed_up": 0.48148148148148145,
+            "n": 243
+          },
+          {
+            "mean_predicted": 0.5814389421550725,
+            "observed_up": 0.45267489711934156,
+            "n": 243
+          }
+        ]
+      }
+    },
+    "horizons": [
+      {
+        "horizon_days": 1,
+        "embargo": 1,
+        "n_test": 2430,
+        "majority_rate": 0.534156378600823,
+        "logistic_accuracy": 0.5349794238683128,
+        "logistic_auc": 0.5012515857502982,
+        "logistic_clustered_p": 0.38324800598621656,
+        "logistic_edge_bps_per_trade": 0.44174272909569456,
+        "reversal_accuracy": 0.5213991769547325,
+        "reversal_auc": 0.5312729695590389,
+        "reversal_clustered_p": 0.0035797977745611886,
+        "reversal_edge_bps_per_trade": 4.196737520031578
+      },
+      {
+        "horizon_days": 3,
+        "embargo": 3,
+        "n_test": 2422,
+        "majority_rate": 0.5119735755573906,
+        "logistic_accuracy": 0.5127993393889347,
+        "logistic_auc": 0.5018708039954151,
+        "logistic_clustered_p": 0.2825541049659622,
+        "logistic_edge_bps_per_trade": 0.792460687810837,
+        "reversal_accuracy": 0.5264244426094137,
+        "reversal_auc": 0.5301249249495115,
+        "reversal_clustered_p": 0.0013058207399213595,
+        "reversal_edge_bps_per_trade": 7.29213668893579
+      },
+      {
+        "horizon_days": 5,
+        "embargo": 5,
+        "n_test": 2418,
+        "majority_rate": 0.5049627791563276,
+        "logistic_accuracy": 0.5008271298593879,
+        "logistic_auc": 0.5065003486056117,
+        "logistic_clustered_p": 0.5317053494187414,
+        "logistic_edge_bps_per_trade": -6.2680789082316455,
+        "reversal_accuracy": 0.5260545905707196,
+        "reversal_auc": 0.53370424423056,
+        "reversal_clustered_p": 0.0007815674408204742,
+        "reversal_edge_bps_per_trade": 9.729112347801495
+      }
+    ],
     "news_positive_control": [
       {
         "tone_accuracy": 0.5,
@@ -1694,6 +1916,27 @@
       "how_the_app_answers": "Ablation compares price, news, and combined feature sets on identical folds."
     },
     {
+      "id": "multiple_testing",
+      "question": "You tried many configurations. Does anything survive a correction for that?",
+      "status": "info",
+      "evidence": "7 configurations tested. Significant before correction: baseline:reversal. After Holm correction: baseline:reversal.",
+      "how_the_app_answers": "Holm and Benjamini-Hochberg adjustments over every configuration, baselines included, alongside the Deflated Sharpe Ratio for the trading results."
+    },
+    {
+      "id": "horizon",
+      "question": "Is next-day simply the wrong horizon?",
+      "status": "info",
+      "evidence": "1-day excess return: logistic AUC 0.501 (clustered p 0.38), reversal AUC 0.531; 3-day excess return: logistic AUC 0.502 (clustered p 0.28), reversal AUC 0.530; 5-day excess return: logistic AUC 0.507 (clustered p 0.53), reversal AUC 0.534.",
+      "how_the_app_answers": "The benchmark is repeated for 1, 3 and 5-day targets with the embargo set to the horizon, so overlapping labels cannot leak."
+    },
+    {
+      "id": "calibration",
+      "question": "Are the predicted probabilities meaningful?",
+      "status": "info",
+      "evidence": "logistic:price: expected calibration error 0.020; predictions span only 0.141 around 0.5, so the model is close to saying 'no idea' on every day.",
+      "how_the_app_answers": "Reliability tables are reported for the reference and best models, because a near-chance AUC with well-calibrated, narrow probabilities is an honest model, not a broken one."
+    },
+    {
       "id": "news_pipeline",
       "question": "If news did carry information, would this pipeline find it?",
       "status": "pass",
@@ -1708,7 +1951,7 @@
       "how_the_app_answers": "Run the study with the Mubasher announcements or GDELT headlines to fill the event study."
     }
   ],
-  "runtime_sec": 21.9,
+  "runtime_sec": 21.4,
   "data_sources": {
     "prices": "Yahoo daily prices (stock_prices.csv)"
   },

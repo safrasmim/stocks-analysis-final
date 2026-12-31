@@ -65,4 +65,9 @@ Thumbs.db
 # =========================
 # 🔹 Jupyter (if any)
 # =========================
-.ipynb_checkpoints/
+.ipynb_checkpoints/# runtime state of the production service
+backend/data/production/
+backend/data/validation/_inputs/
+__pycache__/
+*.pyc
+.env

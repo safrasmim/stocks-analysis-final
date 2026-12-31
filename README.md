@@ -89,3 +89,39 @@ template's tone, with a random 80/20 split and an LDA model fitted on all rows.
 The Validity Lab shows that those labels agree with real next-day price moves
 only about as often as a coin flip.  The prototype is kept as the "headline
 demo" tab and as a cautionary example in the thesis, not as a result.
+
+## Production service
+
+`backend/src/production/` turns the validated design into a daily, monitored
+service.  It never publishes more confidence than the evidence supports.
+
+| Step | Module | What it guarantees |
+| --- | --- | --- |
+| Data checks | `data_quality.py` | Stale, missing, non-positive or limit-breaking prices block or flag the run (Tadawul +/-10% limit, Sun-Thu week) |
+| Model registry | `registry.py` | Each model version stores its data hash, training window, features, code version and settings |
+| Evidence gate | `signals.py` | Signals are marked "monitor only" unless the walk-forward study shows a Holm-significant edge with positive net Sharpe at 10 bps |
+| Ledger | `ledger.py` | Every published signal is written once (never rewritten) and scored against the realised next-day excess return: a live out-of-sample record |
+| Drift | `monitor.py` | Population stability index of every feature against the training sample |
+
+```bash
+cd backend
+python scripts/daily_pipeline.py --retrain     # first run
+python scripts/daily_pipeline.py --fetch       # daily, after the 15:00 close
+# exit code 0 ok, 1 published with warnings, 2 blocked
+```
+
+API: `GET /production/health`, `/production/report`, `/production/signals`,
+`/production/ledger`; `POST /production/run` and `/production/validate` need
+the `X-API-Key` header when `PROD_API_KEY` is set.
+
+## Deployment
+
+```bash
+cp .env.example .env            # set PROD_API_KEY and CORS_ORIGINS
+docker compose up --build       # api :8000, dashboard :3000, scheduler at 16:00 Riyadh Sun-Thu
+```
+
+`backend/data` is mounted as a volume, so prices, reports, the ledger and the
+model registry survive restarts.  CI (`.github/workflows/ci.yml`) runs the
+research and production tests, an API smoke test and the frontend build on
+every push.

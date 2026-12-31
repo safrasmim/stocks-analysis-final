@@ -56,6 +56,14 @@ const apiService = {
   // ── Research / Validity Lab ───────────────────────────────────────────────
   getResearchReport: ()            => api.get('/research/report'),
   runResearchStudy:  (dead_zone=0) => api.post(`/research/run?dead_zone=${dead_zone}`, null, { timeout: 600000 }),
+
+  // ── Production service ───────────────────────────────────────────────────
+  getProductionHealth: ()         => api.get('/production/health'),
+  getProductionReport: ()         => api.get('/production/report'),
+  getProductionLedger: ()         => api.get('/production/ledger'),
+  runProduction: (retrain=false, apiKey='') =>
+    api.post(`/production/run?retrain=${retrain}`, null,
+             { timeout: 600000, headers: apiKey ? { 'X-API-Key': apiKey } : {} }),
 };
 
 export default apiService;

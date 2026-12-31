@@ -49,12 +49,12 @@ Predicts stock price movements (Up/Down) based on financial news analysis.
 **MSc Thesis Project** — February 2026
 """
 
-CORS_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:8000",
-    "http://127.0.0.1:8000",
-]
+import os as _os
+
+CORS_ORIGINS = [o.strip() for o in _os.environ.get(
+    "CORS_ORIGINS",
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000",
+).split(",") if o.strip()]
 
 # ── Stock tickers — Tadawul ────────────────────────────────────────────────────
 TICKERS: Dict[str, Dict[str, str]] = {

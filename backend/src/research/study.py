@@ -320,6 +320,14 @@ def run_study(prices_path: Path, out_dir: Path, market_path=None, macro_path=Non
         "importance_model": best_fs,
     }
     report["robustness"]["minimum_detectable"] = robustness.minimum_detectable(report["robustness"]["power"])
+    report["robustness"]["multiple_testing"] = robustness.multiple_testing(report["results"])
+    best_key = max((x for x in report["results"] if not x["model"].startswith("baseline")),
+                   key=lambda x: x["auc"] or 0)["model"]
+    report["robustness"]["calibration"] = {
+        k: robustness.calibration(y[test_idx], preds[k][test_idx])
+        for k in dict.fromkeys([ref_key, best_key]) if k in preds}
+    report["robustness"]["horizons"] = robustness.horizon_sensitivity(panel, prices, PRICE_FEATURES, market,
+                                                                     n_folds=n_folds)
     if news_positive_control_on:
         report["robustness"]["news_positive_control"] = news_positive_control(
             prices, market, lambda d: walk_forward_splits(d, n_folds=n_folds, embargo=embargo))
@@ -472,6 +480,33 @@ def examiner_questions(r: dict, has_news: bool, has_macro: bool) -> List[dict]:
         "No real news supplied yet." if not has_news else
         "See price versus price+news rows with Diebold-Mariano and McNemar tests.",
         "Ablation compares price, news, and combined feature sets on identical folds.")
+    mt = r.get("robustness", {}).get("multiple_testing")
+    if mt:
+        sig_raw = [x["model"] for x in mt["rows"] if x["p_raw"] < 0.05]
+        sig_holm = [x["model"] for x in mt["rows"] if x["significant_holm"]]
+        add("multiple_testing", "You tried many configurations. Does anything survive a correction for that?",
+            "info",
+            f"{mt['n_tests']} configurations tested. Significant before correction: "
+            f"{', '.join(sig_raw) or 'none'}. After Holm correction: {', '.join(sig_holm) or 'none'}.",
+            "Holm and Benjamini-Hochberg adjustments over every configuration, baselines included, "
+            "alongside the Deflated Sharpe Ratio for the trading results.")
+    hz = r.get("robustness", {}).get("horizons")
+    if hz:
+        add("horizon", "Is next-day simply the wrong horizon?", "info",
+            "; ".join(f"{x['horizon_days']}-day excess return: logistic AUC {x['logistic_auc']:.3f} "
+                      f"(clustered p {x['logistic_clustered_p']:.2f}), reversal AUC {x['reversal_auc']:.3f}"
+                      for x in hz) + ".",
+            "The benchmark is repeated for 1, 3 and 5-day targets with the embargo set to the horizon, "
+            "so overlapping labels cannot leak.")
+    cal = r.get("robustness", {}).get("calibration", {})
+    if cal:
+        k, c = next(iter(cal.items()))
+        if c.get("ece") is not None:
+            add("calibration", "Are the predicted probabilities meaningful?", "info",
+                f"{k}: expected calibration error {c['ece']:.3f}; predictions span only "
+                f"{c['prediction_range']:.3f} around 0.5, so the model is close to saying 'no idea' on every day.",
+                "Reliability tables are reported for the reference and best models, because a near-chance "
+                "AUC with well-calibrated, narrow probabilities is an honest model, not a broken one.")
     pd_audit = integ.get("prototype_dataset")
     if pd_audit:
         add("prototype_dataset", "Is the March prototype's training table safe to split at random?",

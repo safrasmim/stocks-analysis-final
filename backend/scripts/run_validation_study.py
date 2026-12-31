@@ -27,8 +27,7 @@ try:
     from src.config import DATA_DIR
 except Exception:            # the study needs only pandas/scikit-learn, not the API settings
     DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-from src.research.adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices
-from src.research.study import run_study
+from src.research.runner import run_validation
 
 
 def main():
@@ -45,49 +44,8 @@ def main():
         subprocess.run([sys.executable, str(here / "fetch_macro_market.py")], check=True)
         subprocess.run([sys.executable, str(here / "fetch_news_gdelt.py")], check=True)
 
-    opt = lambda f: str(DATA_DIR / f) if (DATA_DIR / f).exists() else None
-    mub = find_mubasher(DATA_DIR)
-    use_mub = a.source == "mubasher" or (a.source == "auto" and mub["ohlc"] is not None)
-    sources = {}
-    if use_mub:
-        if mub["ohlc"] is None:
-            sys.exit("No data/processed/ohlc_tdwl.csv. Run scripts/fetch_mubasher_ohlc.py first.")
-        work = DATA_DIR / "validation" / "_inputs"
-        work.mkdir(parents=True, exist_ok=True)
-        prices = work / "prices_tdwl.csv"
-        mubasher_ohlc_to_prices(mub["ohlc"]).to_csv(prices, index=False)
-        sources["prices"] = "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)"
-        news = None
-        if mub["news"] is not None:
-            news = work / "news_tdwl.csv"
-            ev = mubasher_news_to_events(mub["news"], a.news_tz)
-            ev.to_csv(news, index=False)
-            news = str(news)
-            sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {a.news_tz} ({len(ev)} items)"
-        elif opt("news_real.csv"):
-            news = opt("news_real.csv")
-            sources["news"] = "GDELT headlines (data/news_real.csv)"
-    else:
-        prices = DATA_DIR / "stock_prices_full.csv"
-        if not prices.exists():
-            prices = DATA_DIR / "stock_prices.csv"
-        news = opt("news_real.csv")
-        sources["prices"] = f"Yahoo daily prices ({prices.name})"
-        if news:
-            sources["news"] = "GDELT headlines (data/news_real.csv)"
-    if opt("market_index.csv"):
-        sources["market"] = "TASI index (data/market_index.csv)"
-    if opt("macro_daily.csv"):
-        sources["macro"] = "Brent, USD index, US 10y, VIX (data/macro_daily.csv)"
-
-    out = Path(a.out) if a.out else DATA_DIR / "validation"
-    r = run_study(prices, out, opt("market_index.csv"), opt("macro_daily.csv"),
-                  news, opt("raw_news_sample.csv"), opt("macro_indicators.csv"),
-                  dead_zone=a.dead_zone,
-                  prototype_dataset_path=opt("processed/real_training_data.csv"))
-    r["data_sources"] = sources
-    r["settings"] = {**r.get("settings", {}), "news_tz": a.news_tz, "source": "mubasher" if use_mub else "yahoo"}
-    (out / "validity_report.json").write_text(json.dumps(r, indent=2, default=str))
+    r = run_validation(DATA_DIR, a.source, a.news_tz, a.dead_zone, Path(a.out) if a.out else None)
+    sources = r["data_sources"]
     print("Data:", json.dumps(sources, indent=2))
     for q in r["examiner_questions"]:
         print(f"[{q['status'].upper():5s}] {q['question']}\n        {q['evidence']}")

@@ -1,0 +1,37 @@
+# docker compose up --build
+#   api        FastAPI on :8000 (research, Validity Lab, production endpoints)
+#   scheduler  runs the daily pipeline after the Tadawul close (16:00 Riyadh, Sun-Thu)
+#   web        dashboard on :3000
+services:
+  api:
+    build: ./backend
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - ./backend/data:/app/backend/data      # prices, reports, ledger and model registry persist here
+    restart: unless-stopped
+
+  scheduler:
+    build: ./backend
+    env_file: .env
+    volumes:
+      - ./backend/data:/app/backend/data
+    entrypoint: ["/bin/sh", "-c"]
+    # Image TZ is Asia/Riyadh. date +%u: Friday=5, Saturday=6 (Tadawul closed).
+    command: >
+      'while true; do
+         dow=$$(date +%u); hm=$$(date +%H%M);
+         if [ "$$hm" = "1600" ] && [ "$$dow" != "5" ] && [ "$$dow" != "6" ]; then
+           python scripts/daily_pipeline.py $${PIPELINE_ARGS:-} || true; sleep 61;
+         fi; sleep 30;
+       done'
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        REACT_APP_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    ports: ["3000:80"]
+    depends_on: [api]
+    restart: unless-stopped

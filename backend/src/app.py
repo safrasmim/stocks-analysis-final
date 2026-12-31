@@ -36,7 +36,8 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -47,6 +48,7 @@ from .config import (
     REQUIRE_EVENT_DATE,
 )
 from .predictor import Predictor
+from .production.api import require_api_key
 from .ingestion.mubasher_tdwl import (
     MubasherRequestConfig,
     REQUEST_TYPE_ANNOUNCEMENT,
@@ -816,15 +818,17 @@ async def research_data_audit():
 
 
 @app.post("/research/run", tags=["Research"])
-async def research_run(dead_zone: float = 0.0):
-    """Re-run the study on whatever real data files are present (takes seconds to minutes)."""
-    from .research.study import run_study
-    prices = DATA_DIR / "stock_prices_full.csv"
-    if not prices.exists():
-        prices = DATA_DIR / "stock_prices.csv"
-    opt = lambda f: str(DATA_DIR / f) if (DATA_DIR / f).exists() else None
-    r = run_study(prices, DATA_DIR / "validation", opt("market_index.csv"), opt("macro_daily.csv"),
-                  opt("news_real.csv"), opt("raw_news_sample.csv"), opt("macro_indicators.csv"),
-                  dead_zone=dead_zone)
-    return {"status": "ok", "runtime_sec": r["runtime_sec"],
+async def research_run(dead_zone: float = 0.0, source: str = "auto", news_tz: str = "UTC",
+                       _auth=Depends(require_api_key)):
+    """Re-run the validation study on the best data present (Mubasher first, then Yahoo)."""
+    from .research.runner import run_validation
+    r = await run_in_threadpool(run_validation, DATA_DIR, source, news_tz, dead_zone)
+    return {"status": "ok", "runtime_sec": r["runtime_sec"], "data_sources": r["data_sources"],
             "questions": [{k: q[k] for k in ("id", "status")} for q in r["examiner_questions"]]}
+
+
+# ── Production service (signals, ledger, health) ──────────────────────────────
+from .production.api import require_api_key as _prod_key  # noqa: E402
+from .production.api import router as production_router  # noqa: E402
+
+app.include_router(production_router)

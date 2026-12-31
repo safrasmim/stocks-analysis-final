@@ -1,0 +1,6 @@
+__pycache__
+*.pyc
+data/production
+models
+logs
+.env

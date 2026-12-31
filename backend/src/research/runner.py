@@ -1,0 +1,60 @@
+"""
+runner.py
+One entry point for the validation study, shared by the CLI
+(scripts/run_validation_study.py) and the API (POST /research/run), so both
+pick the same data in the same order.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Dict, Optional
+
+from .adapters import find_mubasher, mubasher_news_to_events, mubasher_ohlc_to_prices
+from .study import run_study
+
+
+def run_validation(data_dir: Path, source: str = "auto", news_tz: str = "UTC",
+                   dead_zone: float = 0.0, out: Optional[Path] = None) -> Dict:
+    data_dir = Path(data_dir)
+    opt = lambda f: str(data_dir / f) if (data_dir / f).exists() else None
+    mub = find_mubasher(data_dir)
+    use_mub = source == "mubasher" or (source == "auto" and mub["ohlc"] is not None)
+    sources = {}
+    if use_mub:
+        if mub["ohlc"] is None:
+            raise FileNotFoundError("No data/processed/ohlc_tdwl.csv. Run scripts/fetch_mubasher_ohlc.py first.")
+        work = data_dir / "validation" / "_inputs"
+        work.mkdir(parents=True, exist_ok=True)
+        prices = work / "prices_tdwl.csv"
+        mubasher_ohlc_to_prices(mub["ohlc"]).to_csv(prices, index=False)
+        sources["prices"] = "Mubasher TDWL OHLC (data/processed/ohlc_tdwl.csv)"
+        news = None
+        if mub["news"] is not None:
+            ev = mubasher_news_to_events(mub["news"], news_tz)
+            news = str(work / "news_tdwl.csv")
+            ev.to_csv(news, index=False)
+            sources["news"] = f"Mubasher TDWL news and announcements, timestamps read as {news_tz} ({len(ev)} items)"
+        elif opt("news_real.csv"):
+            news = opt("news_real.csv")
+            sources["news"] = "GDELT headlines (data/news_real.csv)"
+    else:
+        prices = data_dir / "stock_prices_full.csv"
+        if not prices.exists():
+            prices = data_dir / "stock_prices.csv"
+        news = opt("news_real.csv")
+        sources["prices"] = f"Yahoo daily prices ({prices.name})"
+        if news:
+            sources["news"] = "GDELT headlines (data/news_real.csv)"
+    if opt("market_index.csv"):
+        sources["market"] = "TASI index (data/market_index.csv)"
+    if opt("macro_daily.csv"):
+        sources["macro"] = "Brent, USD index, US 10y, VIX (data/macro_daily.csv)"
+    out = Path(out) if out else data_dir / "validation"
+    r = run_study(prices, out, opt("market_index.csv"), opt("macro_daily.csv"), news,
+                  opt("raw_news_sample.csv"), opt("macro_indicators.csv"), dead_zone=dead_zone,
+                  prototype_dataset_path=opt("processed/real_training_data.csv"))
+    r["data_sources"] = sources
+    r["settings"] = {**r.get("settings", {}), "news_tz": news_tz, "source": "mubasher" if use_mub else "yahoo"}
+    (out / "validity_report.json").write_text(json.dumps(r, indent=2, default=str))
+    return r

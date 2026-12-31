@@ -1,0 +1,19 @@
+# Lightweight runtime for the API, the validation study and the production
+# service (no TensorFlow, Transformers or spaCy).  Used by Docker and CI.
+# The full research stack, including FinBERT and the legacy deep models,
+# stays in requirements.txt.
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+python-dotenv==1.0.0
+numpy==1.26.3
+pandas==2.1.4
+scipy==1.11.4
+scikit-learn==1.4.0
+xgboost==2.0.3
+joblib==1.3.2
+pyarrow==14.0.2
+requests==2.31.0
+httpx==0.27.0
+pytest==8.2.0

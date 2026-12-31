@@ -4,6 +4,7 @@ import PredictionPanel from './PredictionPanel';
 import ModelComparison from './ModelComparison';
 import NewsSignalPanel from './NewsSignalPanel';
 import ValidityLab from './ValidityLab';
+import ProductionPanel from './ProductionPanel';
 import './ValidityLab.css';
 import { TICKERS as FALLBACK_TICKERS, TICKER_MAP } from '../config/constants';
 import './Dashboard.css';
@@ -122,11 +123,16 @@ const Dashboard = () => {
 
         <nav className="dash-tabs">
           <button className={section === 'validity' ? 'active' : ''} onClick={() => setSection('validity')}>Validity Lab</button>
+          <button className={section === 'production' ? 'active' : ''} onClick={() => setSection('production')}>Production service</button>
           <button className={section === 'live' ? 'active' : ''} onClick={() => setSection('live')}>Live signal demo</button>
         </nav>
 
         {section === 'validity' && (
           <div className="card"><ValidityLab /></div>
+        )}
+
+        {section === 'production' && (
+          <div className="card"><ProductionPanel /></div>
         )}
 
         {section === 'live' && <>

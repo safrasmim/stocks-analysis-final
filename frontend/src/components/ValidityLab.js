@@ -168,6 +168,33 @@ function Robustness({ rb }) {
           </tbody>
         </table>
       )}
+      {rb.multiple_testing && (<>
+        <h4>Correction for trying many configurations</h4>
+        <table className="vl-table">
+          <thead><tr><th>Configuration</th><th>Raw p</th><th>Holm p</th><th>Benjamini-Hochberg p</th></tr></thead>
+          <tbody>{rb.multiple_testing.rows.map((x) => (
+            <tr key={x.model}><td>{x.model}</td><td>{fmt(x.p_raw)}</td>
+              <td className={x.significant_holm ? 'vl-sig' : ''}>{fmt(x.p_holm)}</td><td>{fmt(x.p_bh)}</td></tr>))}
+          </tbody>
+        </table>
+      </>)}
+      {rb.horizons && (<>
+        <h4>Other horizons (embargo equal to the horizon)</h4>
+        <table className="vl-table">
+          <thead><tr><th>Horizon</th><th>Logistic AUC</th><th>Clustered p</th><th>Reversal AUC</th>
+            <th>Reversal clustered p</th><th>Reversal gross edge per trade (bps)</th></tr></thead>
+          <tbody>{rb.horizons.map((x) => (
+            <tr key={x.horizon_days}><td>{x.horizon_days} day{x.horizon_days > 1 ? 's' : ''}</td>
+              <td>{fmt(x.logistic_auc)}</td><td>{fmt(x.logistic_clustered_p)}</td><td>{fmt(x.reversal_auc)}</td>
+              <td className={x.reversal_clustered_p < 0.05 ? 'vl-sig' : ''}>{fmt(x.reversal_clustered_p)}</td>
+              <td>{fmt(x.reversal_edge_bps_per_trade, 1)}</td></tr>))}
+          </tbody>
+        </table>
+        <p className="vl-note">A round trip at 10 bps per side costs 20 bps, so a gross edge below that does not survive costs.</p>
+      </>)}
+      {rb.calibration && Object.entries(rb.calibration).map(([k, c]) => c.ece !== null && (
+        <p className="vl-note" key={k}>Calibration of {k}: expected calibration error {fmt(c.ece)}; predicted
+          probabilities span {fmt(c.prediction_range)}.</p>))}
       <h4>Feature importance for {rb.importance_model} (drop in AUC when a feature is shuffled)</h4>
       <table className="vl-table">
         <thead><tr><th>Feature</th><th>Mean AUC drop</th><th>SD across folds</th><th>Positive in folds</th></tr></thead>

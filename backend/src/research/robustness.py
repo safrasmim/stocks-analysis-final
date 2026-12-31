@@ -122,3 +122,100 @@ def fold_importance(panel: pd.DataFrame, cols: List[str], factory: Callable, n_f
                    key=lambda r: -r["mean_auc_drop"])
     return {"features": table, "rank_stability_spearman": float(np.nanmean(cors)) if cors else None,
             "n_folds": len(folds)}
+
+
+# ── multiple testing ───────────────────────────────────────────────────────────
+def multiple_testing(results: List[dict], key: str = "directional_clustered", alpha: float = 0.05) -> Dict:
+    """
+    Holm (family-wise) and Benjamini-Hochberg (false discovery rate) adjustment of
+    the date-clustered p-values across every configuration tried, baselines
+    included, so a single significant row cannot be a product of trying many.
+    """
+    names = [r["model"] for r in results]
+    p = np.array([r[key]["p_value"] if r.get(key) else np.nan for r in results], float)
+    ok = np.isfinite(p)
+    m = int(ok.sum())
+    holm = np.full(len(p), np.nan); bh = np.full(len(p), np.nan)
+    if m:
+        idx = np.where(ok)[0]; order = idx[np.argsort(p[idx])]
+        run = 0.0
+        for i, j in enumerate(order):
+            run = max(run, min(1.0, (m - i) * p[j])); holm[j] = run
+        run = 1.0
+        for i, j in reversed(list(enumerate(order))):
+            run = min(run, min(1.0, p[j] * m / (i + 1))); bh[j] = run
+    rows = [{"model": n, "p_raw": float(a), "p_holm": float(b), "p_bh": float(c),
+             "significant_holm": bool(b < alpha), "significant_bh": bool(c < alpha)}
+            for n, a, b, c in zip(names, p, holm, bh)]
+    return {"n_tests": m, "alpha": alpha, "rows": sorted(rows, key=lambda r: r["p_raw"])}
+
+
+# ── calibration ────────────────────────────────────────────────────────────────
+def calibration(y, p, bins: int = 10) -> Dict:
+    """Reliability table and expected calibration error (equal-count bins)."""
+    y = np.asarray(y, float); p = np.asarray(p, float)
+    ok = np.isfinite(p); y, p = y[ok], p[ok]
+    if len(y) < bins * 5:
+        return {"n": int(len(y)), "ece": None, "bins": []}
+    edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
+    which = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, len(edges) - 2)
+    out, ece = [], 0.0
+    for b in range(len(edges) - 1):
+        s = which == b
+        if not s.any():
+            continue
+        mp, fy = float(p[s].mean()), float(y[s].mean())
+        ece += s.mean() * abs(mp - fy)
+        out.append({"mean_predicted": mp, "observed_up": fy, "n": int(s.sum())})
+    spread = float(p.max() - p.min())
+    return {"n": int(len(y)), "ece": float(ece), "prediction_range": spread, "bins": out}
+
+
+# ── horizon ────────────────────────────────────────────────────────────────────
+def horizon_sensitivity(panel: pd.DataFrame, prices: pd.DataFrame, cols: List[str],
+                        market: pd.DataFrame = None, horizons=(1, 3, 5), n_folds: int = 5,
+                        factory: Callable = baselines.make_logit) -> List[dict]:
+    """
+    Repeat the price-only benchmark for h-day excess returns.  Overlapping
+    h-day labels would leak across the train/test boundary, so the embargo is
+    set to h days.  Answers: is next-day simply the wrong horizon?
+    """
+    px = prices[["Date", "ticker", "Close"]].copy()
+    px["Date"] = pd.to_datetime(px["Date"]).dt.normalize()
+    px = px.sort_values(["ticker", "Date"]).drop_duplicates(["ticker", "Date"])
+    mk = None
+    if market is not None and len(market):
+        mk = market[["Date", "Close"]].copy(); mk["Date"] = pd.to_datetime(mk["Date"]).dt.normalize()
+        mk = mk.sort_values("Date").drop_duplicates("Date").set_index("Date")["Close"]
+    rows = []
+    for h in horizons:
+        f = px.copy()
+        f["fwd_h"] = f.groupby("ticker")["Close"].shift(-h) / f["Close"] - 1
+        if mk is not None:
+            mf = (mk.shift(-h) / mk - 1).rename("mkt_h")
+            f = f.merge(mf, left_on="Date", right_index=True, how="left")
+            f["exc_h"] = f["fwd_h"] - f["mkt_h"]
+        else:
+            f["exc_h"] = f["fwd_h"] - f.groupby("Date")["fwd_h"].transform("mean")
+        sub = panel.drop(columns=[c for c in ("exc_h",) if c in panel]).merge(
+            f[["Date", "ticker", "exc_h"]], on=["Date", "ticker"], how="left")
+        sub = sub.dropna(subset=["exc_h"]).sort_values(["Date", "ticker"]).reset_index(drop=True)
+        y = (sub["exc_h"] > 0).astype(int).values
+        folds = walk_forward_splits(sub["Date"], n_folds=n_folds, embargo=max(1, h))
+        p = _oos(factory, _matrix(sub, cols), y, folds)
+        ok = ~np.isnan(p)
+        test = sub[ok]
+        row = {"horizon_days": h, "embargo": max(1, h), "n_test": int(ok.sum()),
+               "majority_rate": float(max(y[ok].mean(), 1 - y[ok].mean()))}
+        for name, pp in (("logistic", p[ok]), ("reversal", 1 - np.where(np.sign(test["ret_1"].fillna(0)) > 0, 0.55,
+                         np.where(np.sign(test["ret_1"].fillna(0)) < 0, 0.45, 0.5)))):
+            yhat = (pp >= 0.5).astype(int)
+            row[f"{name}_accuracy"] = float((yhat == y[ok]).mean())
+            row[f"{name}_auc"] = float(roc_auc_score(y[ok], pp))
+            row[f"{name}_clustered_p"] = stats_tests.clustered_directional_test(
+                y[ok], yhat, test["Date"].values)["p_value"]
+            # Gross edge of one position held h days: mean of sign(prediction) x h-day excess return.
+            sgn = np.where(pp > 0.5, 1.0, np.where(pp < 0.5, -1.0, 0.0))
+            row[f"{name}_edge_bps_per_trade"] = float(np.mean(sgn * test["exc_h"].values) * 1e4)
+        rows.append(row)
+    return rows
