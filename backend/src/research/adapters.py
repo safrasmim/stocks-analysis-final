@@ -116,7 +116,12 @@ def mubasher_news_to_events(path, source_tz: str = "UTC") -> pd.DataFrame:
         "published_at": ts,
         "text": df[text_col].astype(str),
         "source": df.get("item_type", pd.Series("mubasher", index=df.index)).astype(str),
+        # Body and the feed's other fields are kept for the profit-change extractor;
+        # sentiment still reads the title only.
+        "body": (df["body"].fillna("").astype(str) if "body" in df.columns else "")
+                + " " + (df["extra"].fillna("").astype(str) if "extra" in df.columns else ""),
     })
+    out["body"] = out["body"].str.strip()
     out = out.dropna(subset=["published_at"])
     # A stamp of exactly midnight in the source clock usually means the feed kept
     # only the date. Such an item could have been published after the close, so
