@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T23:31:56.475156+00:00",
+  "generated_at": "2027-01-01T00:14:52.061186+00:00",
   "config": {
     "n_folds": 5,
     "embargo_days": 1,
@@ -158,6 +158,7 @@
         "published_at",
         "text",
         "source",
+        "body",
         "date_only",
         "fb_pos",
         "fb_neg",
@@ -169,6 +170,7 @@
         "published_at": 0.0,
         "text": 0.0,
         "source": 0.0,
+        "body": 0.8643888693201832,
         "date_only": 0.0,
         "fb_pos": 0.0,
         "fb_neg": 0.0,
@@ -519,9 +521,9 @@
         "hi": 0.5539635436108
       },
       "dm_vs_logistic_price": {
-        "stat": 0.8823891067536594,
-        "p_value": 0.3775664244613566,
-        "mean_diff": 0.00026790373205116144
+        "stat": 0.8823891067536616,
+        "p_value": 0.37756642446135547,
+        "mean_diff": 0.0002679037320511621
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 189,
@@ -659,7 +661,7 @@
       "mcc": 0.010358204421624773,
       "f1_up": 0.006135305395781977,
       "brier": 0.2478427867941325,
-      "log_loss": 0.688906517970785,
+      "log_loss": 0.6889065179707851,
       "auc": 0.5123990946445824,
       "model": "random_forest:price+news",
       "pesaran_timmermann": {
@@ -682,9 +684,9 @@
         "hi": 0.554361080004977
       },
       "dm_vs_logistic_price": {
-        "stat": 0.351090317460066,
-        "p_value": 0.7255205917160259,
-        "mean_diff": 9.717356751618005e-05
+        "stat": 0.35109031746006225,
+        "p_value": 0.7255205917160288,
+        "mean_diff": 9.717356751617903e-05
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 190,
@@ -845,9 +847,9 @@
         "hi": 0.5541875077765336
       },
       "dm_vs_logistic_price": {
-        "stat": 1.6731568297252186,
-        "p_value": 0.09429642638460733,
-        "mean_diff": 0.0005735733931929768
+        "stat": 1.6731568297252166,
+        "p_value": 0.09429642638460778,
+        "mean_diff": 0.0005735733931929761
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 210,
@@ -1171,9 +1173,9 @@
         "hi": 0.5540885902700012
       },
       "dm_vs_logistic_price": {
-        "stat": 0.2359031678184125,
-        "p_value": 0.8135078100562156,
-        "mean_diff": 6.56376346595934e-05
+        "stat": 0.2359031678184158,
+        "p_value": 0.8135078100562132,
+        "mean_diff": 6.563763465959432e-05
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 190,
@@ -1334,9 +1336,9 @@
         "hi": 0.5545103894487993
       },
       "dm_vs_logistic_price": {
-        "stat": -0.04913859890938941,
-        "p_value": 0.9608088430653754,
-        "mean_diff": -1.3012440571287511e-05
+        "stat": -0.049138598909388896,
+        "p_value": 0.9608088430653756,
+        "mean_diff": -1.3012440571287377e-05
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 198,
@@ -3932,9 +3934,9 @@
         "hi": 0.5541134751773049
       },
       "dm_vs_logistic_price": {
-        "stat": -0.6674092228275955,
-        "p_value": 0.5045107763757422,
-        "mean_diff": -0.00016818936513847895
+        "stat": -0.6674092228276851,
+        "p_value": 0.5045107763756849,
+        "mean_diff": -0.00016818936513850148
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 183,
@@ -4071,7 +4073,7 @@
       "balanced_accuracy": 0.4990495742858595,
       "mcc": -0.01059426033378782,
       "f1_up": 0.013746820371272393,
-      "brier": 0.2479336419896493,
+      "brier": 0.24793364198964934,
       "log_loss": 0.6890135692178196,
       "auc": 0.48923173480344356,
       "model": "random_forest:finbert",
@@ -4095,9 +4097,9 @@
         "hi": 0.5523702874206794
       },
       "dm_vs_logistic_price": {
-        "stat": 0.7590526212649866,
-        "p_value": 0.4478210794296893,
-        "mean_diff": 0.00020422481455086122
+        "stat": 0.7590526212648904,
+        "p_value": 0.4478210794297466,
+        "mean_diff": 0.00020422481455083534
       },
       "mcnemar_vs_logistic_price": {
         "a_only_right": 294,
@@ -5733,6 +5735,233 @@
       "p": 0.3666659504488128
     }
   },
+  "news_reaction": {
+    "n_items": 2839,
+    "n_events": 2252,
+    "n_control_days": 50111,
+    "timing_share": {
+      "pre_open": 0.565,
+      "after_close": 0.372,
+      "in_session": 0.063
+    },
+    "results_events": 487,
+    "results_with_profit_direction": 2,
+    "visibility": [
+      {
+        "group": "all items",
+        "n": 2252,
+        "move_z": {
+          "event_mean": 0.9979664634041499,
+          "control_mean": 0.7276674330893573,
+          "n_events": 2168,
+          "n_dates": 773,
+          "diff": 0.27174825787737983,
+          "p": 2.538497541206358e-07
+        },
+        "rng_ratio": {
+          "event_mean": 1.3319264865995208,
+          "control_mean": 1.115303265348922,
+          "n_events": 2169,
+          "n_dates": 773,
+          "diff": 0.21804032866523188,
+          "p": 2.034086127057095e-24
+        },
+        "log_vol_ratio": {
+          "event_mean": 0.10885129205761822,
+          "control_mean": -0.022363705316076364,
+          "n_events": 2168,
+          "n_dates": 773,
+          "diff": 0.21599848480874667,
+          "p": 1.4020774805695476e-24
+        },
+        "gap_z": {
+          "event_mean": 0.5585666561887177,
+          "control_mean": 0.2781588573143913,
+          "n_events": 2027,
+          "n_dates": 760,
+          "diff": 0.2674424588299967,
+          "p": 1.3411773644172205e-07
+        }
+      },
+      {
+        "group": "results",
+        "n": 487,
+        "move_z": {
+          "event_mean": 1.4304323305984707,
+          "control_mean": 0.7347022339811542,
+          "n_events": 472,
+          "n_dates": 246,
+          "diff": 0.7207483690252441,
+          "p": 8.865492814864606e-21
+        },
+        "rng_ratio": {
+          "event_mean": 1.7184684079275745,
+          "control_mean": 1.1817980432387718,
+          "n_events": 472,
+          "n_dates": 246,
+          "diff": 0.5501203353902706,
+          "p": 1.7331599918013695e-28
+        },
+        "log_vol_ratio": {
+          "event_mean": 0.46002653908726837,
+          "control_mean": -0.14666623393503547,
+          "n_events": 471,
+          "n_dates": 246,
+          "diff": 0.5830317004350377,
+          "p": 5.450312054446853e-36
+        },
+        "gap_z": {
+          "event_mean": 0.893322312121122,
+          "control_mean": 0.2813623574247537,
+          "n_events": 448,
+          "n_dates": 239,
+          "diff": 0.6215136712447592,
+          "p": 4.130740117492183e-26
+        }
+      },
+      {
+        "group": "other items",
+        "n": 1765,
+        "move_z": {
+          "event_mean": 0.877610396590636,
+          "control_mean": 0.7245334799856942,
+          "n_events": 1696,
+          "n_dates": 716,
+          "diff": 0.17333800006937183,
+          "p": 0.0017946493604839363
+        },
+        "rng_ratio": {
+          "event_mean": 1.2244145320521778,
+          "control_mean": 1.1101488907227886,
+          "n_events": 1697,
+          "n_dates": 716,
+          "diff": 0.13456073524133835,
+          "p": 4.136234193330691e-10
+        },
+        "log_vol_ratio": {
+          "event_mean": 0.01138308855086204,
+          "control_mean": -0.02114496254715255,
+          "n_events": 1697,
+          "n_dates": 716,
+          "diff": 0.11960371750859078,
+          "p": 2.84662882081066e-08
+        },
+        "gap_z": {
+          "event_mean": 0.46358848401790254,
+          "control_mean": 0.27648571245956816,
+          "n_events": 1579,
+          "n_dates": 703,
+          "diff": 0.18648979583420625,
+          "p": 0.0005452307124057693
+        }
+      },
+      {
+        "group": "timing: pre_open",
+        "n": 1273,
+        "move_z": {
+          "event_mean": 1.085723500648489,
+          "control_mean": 0.7338678659989301,
+          "n_events": 1217,
+          "n_dates": 625,
+          "diff": 0.3251007679362621,
+          "p": 1.2256644497954962e-06
+        },
+        "rng_ratio": {
+          "event_mean": 1.4065590867152389,
+          "control_mean": 1.1228829019805677,
+          "n_events": 1218,
+          "n_dates": 625,
+          "diff": 0.2722738653090533,
+          "p": 1.1190850176100296e-22
+        },
+        "log_vol_ratio": {
+          "event_mean": 0.18673740437565692,
+          "control_mean": -0.023276770174421393,
+          "n_events": 1217,
+          "n_dates": 625,
+          "diff": 0.2543364350498118,
+          "p": 5.175194390437159e-22
+        },
+        "gap_z": {
+          "event_mean": 0.5989682589074694,
+          "control_mean": 0.27986104283676044,
+          "n_events": 1217,
+          "n_dates": 625,
+          "diff": 0.29388656349774017,
+          "p": 3.4279623953540493e-06
+        }
+      },
+      {
+        "group": "timing: in_session",
+        "n": 142,
+        "move_z": {
+          "event_mean": 0.6582055263681559,
+          "control_mean": 0.6940112781237919,
+          "n_events": 141,
+          "n_dates": 100,
+          "diff": -0.016468369387111024,
+          "p": 0.7402691238462135
+        },
+        "rng_ratio": {
+          "event_mean": 1.043830772813682,
+          "control_mean": 1.03122231117427,
+          "n_events": 141,
+          "n_dates": 100,
+          "diff": 0.026081090320436196,
+          "p": 0.5653904818584883
+        },
+        "log_vol_ratio": {
+          "event_mean": -0.19388383536467507,
+          "control_mean": -0.16178160968580835,
+          "n_events": 141,
+          "n_dates": 100,
+          "diff": 0.02356373757943539,
+          "p": 0.6949074546097791
+        },
+        "gap_z": null
+      },
+      {
+        "group": "timing: after_close",
+        "n": 837,
+        "move_z": {
+          "event_mean": 0.9252577940161428,
+          "control_mean": 0.721214027792408,
+          "n_events": 810,
+          "n_dates": 469,
+          "diff": 0.2241819970361107,
+          "p": 2.1641642952493302e-06
+        },
+        "rng_ratio": {
+          "event_mean": 1.269851164010458,
+          "control_mean": 1.1248167200689267,
+          "n_events": 810,
+          "n_dates": 469,
+          "diff": 0.15880247531894187,
+          "p": 3.084602649229203e-08
+        },
+        "log_vol_ratio": {
+          "event_mean": 0.0445281491878531,
+          "control_mean": -0.09298604410704331,
+          "n_events": 810,
+          "n_dates": 469,
+          "diff": 0.17395435361149783,
+          "p": 1.9560481362007918e-08
+        },
+        "gap_z": {
+          "event_mean": 0.49786449506684016,
+          "control_mean": 0.28321683489573257,
+          "n_events": 810,
+          "n_dates": 469,
+          "diff": 0.22744839757233923,
+          "p": 8.163285707675113e-13
+        }
+      }
+    ],
+    "direction": [],
+    "spread": {},
+    "rank_correlation": null,
+    "meaning": "move_z is |excess return| over the stock's 60-day volatility (about 0.8 on an ordinary day); rng_ratio and volume are against the stock's recent median; p-values compare event and control days of the same date, one difference per date."
+  },
   "finbert_coverage": "ProsusAI/finbert, 100% of 2839 items scored",
   "examiner_questions": [
     {
@@ -5881,9 +6110,16 @@
       "status": "info",
       "evidence": "2232 stock-day events. Mean abnormal return on the day the item became public +0.16% (p = 0.118), the next day -0.13% (p = 0.0675), the five days before +0.46% (p = 0.0349); p-values average events that share a date.",
       "how_the_app_answers": "A market-model event study with the same timing rule separates the price reaction to news from the next-day return the forecasting models try to predict."
+    },
+    {
+      "id": "news_reaction",
+      "question": "Is news visible in prices at all, even if it does not predict the next day?",
+      "status": "info",
+      "evidence": "2252 news days. Size of the excess move, in units of the stock's own volatility, 1.00 on news days against 0.73 on quiet days of the same dates (p = 2.54e-07); volume 1.11x its recent median against 0.98x (p = 1.4e-24). Results with the profit direction in the text: 2; too few to compare.",
+      "how_the_app_answers": "News is tested where the market reacts, on the day it lands: size of the move, opening jump, range and volume against quiet days, and the signed reaction to the profit change."
     }
   ],
-  "runtime_sec": 562.6,
+  "runtime_sec": 507.3,
   "data_sources": {
     "prices": "Yahoo daily prices (stock_prices_full.csv)",
     "news": "Mubasher TDWL news and announcements, timestamps read as UTC (2839 items)",

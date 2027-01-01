@@ -1,4 +1,4 @@
-# Results tables (generated 2026-12-31T23:31:56 UTC)
+# Results tables (generated 2027-01-01T00:14:52 UTC)
 
 Panel: 60651 stock-days, 32 stocks, 2018-01-29 to 2026-12-29; market proxy: equal-weight mean of the universe; 25 configurations tried.
 
@@ -84,6 +84,17 @@ News clock check (Riyadh time, 2839 items): 10% between 00:00 and 06:00, 0% on F
 | tone_positive | 107 | 0.26% (p 0.596) | 0.24% (p 0.445) | -0.15% (p 0.353) | -0.56% (p 0.120) |
 | tone_negative | 20 | 8.19% (p 0.377) | -1.13% (p 0.186) | -0.98% (p 0.204) | -5.03% (p 0.186) |
 
+## Is news visible on the day it lands? (2252 news days against 50111 quiet days; p compares days of the same date)
+
+| Group | n | Move size (vol units) | Opening jump | Range vs median | Volume vs median |
+| --- | --- | --- | --- | --- | --- |
+| all items | 2252 | 1.00 vs 0.73 (p 0.000) | 0.56 vs 0.28 (p 0.000) | 1.33 vs 1.12 (p 0.000) | 1.11x vs 0.98x (p 0.000) |
+| results | 487 | 1.43 vs 0.73 (p 0.000) | 0.89 vs 0.28 (p 0.000) | 1.72 vs 1.18 (p 0.000) | 1.58x vs 0.86x (p 0.000) |
+| other items | 1765 | 0.88 vs 0.72 (p 0.002) | 0.46 vs 0.28 (p 0.001) | 1.22 vs 1.11 (p 0.000) | 1.01x vs 0.98x (p 0.000) |
+| timing: pre_open | 1273 | 1.09 vs 0.73 (p 0.000) | 0.60 vs 0.28 (p 0.000) | 1.41 vs 1.12 (p 0.000) | 1.21x vs 0.98x (p 0.000) |
+| timing: in_session | 142 | 0.66 vs 0.69 (p 0.740) | n/a | 1.04 vs 1.03 (p 0.565) | 0.82x vs 0.85x (p 0.695) |
+| timing: after_close | 837 | 0.93 vs 0.72 (p 0.000) | 0.50 vs 0.28 (p 0.000) | 1.27 vs 1.12 (p 0.000) | 1.05x vs 0.91x (p 0.000) |
+
 ## Examiner questions
 
 | Question | Status | Evidence |
@@ -109,3 +120,4 @@ News clock check (Riyadh time, 2839 items): 10% between 00:00 and 06:00, 0% on F
 | Is the March prototype's training table safe to split at random? | fail | 101 rows on 70 stock-days. 57% of random-split test rows share a stock-day, and so the label and price features, with a training row; 90% of test rows are older than the newest training row. |
 | If news did carry information, would this pipeline find it? | pass | Synthetic news on 30% of stock-days, fed through the real alignment and features: with uninformative tone the AUC gain is -0.000; with tone matching the next-day move 55% of the time the AUC gain is +0.016 (clustered p = 0.013); with tone matching the next-day move 60% of the time the AUC gain is +0.046 (clustered p = 0.000) |
 | Do announcements move prices, and is anything left by the next day? | info | 2232 stock-day events. Mean abnormal return on the day the item became public +0.16% (p = 0.118), the next day -0.13% (p = 0.0675), the five days before +0.46% (p = 0.0349); p-values average events that share a date. |
+| Is news visible in prices at all, even if it does not predict the next day? | info | 2252 news days. Size of the excess move, in units of the stock's own volatility, 1.00 on news days against 0.73 on quiet days of the same dates (p = 2.54e-07); volume 1.11x its recent median against 0.98x (p = 1.4e-24). Results with the profit direction in the text: 2; too few to compare. |
