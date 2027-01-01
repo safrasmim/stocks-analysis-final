@@ -60,3 +60,14 @@
   .strip-item { min-width: 68px; padding: .35rem .5rem; }
   .tab-btn    { padding: .45rem .8rem; font-size: .82rem; }
 }
+.strip-name   { font-size: .7rem; color: #64748b; max-width: 110px; text-align: center; line-height: 1.2; }
+.strip-signal { text-transform: capitalize; }
+
+/* Print and PDF export: keep the coloured headers and fit wide content on the page */
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dash-body { max-width: 100%; padding: 0; }
+  .dash-header, .dash-tabs, .dash-footer { break-inside: avoid; }
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .card { box-shadow: none; }
+}

@@ -37,7 +37,7 @@ class DatasetAudit:
 def _date_range(df: pd.DataFrame, col: str):
     if col not in df.columns or df.empty:
         return None, None
-    d = pd.to_datetime(df[col], errors="coerce").dropna()
+    d = pd.to_datetime(df[col], errors="coerce", utc=True, format="mixed").dropna()
     if d.empty:
         return None, None
     return d.min().strftime("%Y-%m-%d"), d.max().strftime("%Y-%m-%d")
@@ -55,7 +55,8 @@ def template_share(texts: pd.Series) -> float:
 
 
 def audit_news(df: pd.DataFrame, name: str = "news") -> DatasetAudit:
-    start, end = _date_range(df, "date")
+    date_col = next((c for c in ("date", "published_at", "timestamp") if c in df.columns), "date")
+    start, end = _date_range(df, date_col)
     a = DatasetAudit(
         name=name, rows=len(df), start=start, end=end, columns=list(df.columns),
         missing_share={c: float(df[c].isna().mean()) for c in df.columns},

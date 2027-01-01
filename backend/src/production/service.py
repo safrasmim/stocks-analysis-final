@@ -24,6 +24,7 @@ from typing import Dict, Optional
 import pandas as pd
 
 from ..research.adapters import find_mubasher, mubasher_ohlc_to_prices
+from ..universe import load_universe
 from ..research.features_price import PRICE_FEATURES
 from ..research.study import _clean
 from . import alerts, audit, model_card
@@ -37,18 +38,39 @@ log = logging.getLogger("production")
 
 
 def load_inputs(data_dir: Path, source: str = "auto"):
+    """Prices for the study universe. In auto mode the source with the longer
+    history per stock is used, as in the validation study: Mubasher's archive
+    is a rolling window of about a year, Yahoo's adjusted prices go back to 2018."""
     data_dir = Path(data_dir)
     mub = find_mubasher(data_dir)
-    if source == "mubasher" or (source == "auto" and mub["ohlc"] is not None):
-        if mub["ohlc"] is None:
+    yahoo = data_dir / "stock_prices_full.csv"
+    yahoo = yahoo if yahoo.exists() else data_dir / "stock_prices.csv"
+    try:
+        universe = set(load_universe())
+    except Exception:
+        universe = set()
+
+    def median_days(df):
+        d = df[df["ticker"].astype(str).isin(universe)] if universe else df
+        return float(d.groupby("ticker").size().median()) if len(d) else 0.0
+
+    mub_px = mubasher_ohlc_to_prices(mub["ohlc"]) if mub["ohlc"] is not None else None
+    yh_px = pd.read_csv(yahoo) if yahoo.exists() else None
+    if source == "mubasher" or (source == "auto" and mub_px is not None and
+                                (yh_px is None or median_days(mub_px) >= median_days(yh_px))):
+        if mub_px is None:
             raise FileNotFoundError("data/processed/ohlc_tdwl.csv not found")
-        prices, desc = mubasher_ohlc_to_prices(mub["ohlc"]), "Mubasher TDWL OHLC"
+        prices, desc = mub_px, "Mubasher TDWL OHLC"
     else:
-        f = data_dir / "stock_prices_full.csv"
-        f = f if f.exists() else data_dir / "stock_prices.csv"
-        prices, desc = pd.read_csv(f), f"Yahoo daily prices ({f.name})"
+        if yh_px is None:
+            raise FileNotFoundError("no price file found (stock_prices_full.csv or ohlc_tdwl.csv)")
+        prices, desc = yh_px, f"Yahoo daily prices ({yahoo.name})"
     prices["ticker"] = prices["ticker"].astype(str)
     prices["Date"] = pd.to_datetime(prices["Date"]).dt.normalize()
+    if universe and prices["ticker"].isin(universe).any():
+        # The service scores the same stocks the study validated, not every listed stock.
+        prices = prices[prices["ticker"].isin(universe)].reset_index(drop=True)
+        desc += f", {prices['ticker'].nunique()} study stocks"
     market = pd.read_csv(data_dir / "market_index.csv") if (data_dir / "market_index.csv").exists() else None
     return prices, market, desc
 

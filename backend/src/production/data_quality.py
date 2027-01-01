@@ -32,6 +32,14 @@ class QualityReport:
         return {"status": self.status, "as_of": self.as_of, "checks": [asdict(c) for c in self.checks]}
 
 
+def _short_list(items, n: int = 8) -> str:
+    items = list(items)
+    if not items:
+        return "none"
+    head = ", ".join(items[:n])
+    return head + (f" and {len(items) - n} more" if len(items) > n else "")
+
+
 def _business_days_between(a: pd.Timestamp, b: pd.Timestamp) -> int:
     """Tadawul trading days (Sun-Thu) strictly after a and up to b."""
     if b <= a:
@@ -66,22 +74,27 @@ def check_prices(prices: pd.DataFrame, today: Optional[pd.Timestamp] = None,
     jumps = p.loc[recent & (r.abs() > TADAWUL_DAILY_LIMIT + 0.005), ["ticker", "Date"]]
     checks.append(Check("price_limit", "warn" if len(jumps) else "ok",
                         f"{len(jumps)} move(s) beyond the +/-10% daily limit in the last 30 days"
+                        + (f" ({_short_list([f'{t} {d.date()}' for t, d in zip(jumps['ticker'], jumps['Date'])], 5)})" if len(jumps) else "")
                         + (" (check for splits, rights issues or bad ticks)" if len(jumps) else "")))
 
     all_days = pd.Index(sorted(p["Date"].unique()))
     window = all_days[all_days >= last - pd.Timedelta(days=90)]
     gaps = []
-    for tk, g in p[p["Date"].isin(window)].groupby("ticker"):
-        share = 1 - len(g) / max(len(window), 1)
+    in_window = p[p["Date"].isin(window)].groupby("ticker").size()
+    for tk in sorted(p["ticker"].unique()):
+        share = 1 - int(in_window.get(tk, 0)) / max(len(window), 1)
         if share > max_gap_share:
             gaps.append(f"{tk} {share:.0%}")
     checks.append(Check("coverage", "warn" if gaps else "ok",
-                        "missing days in last 90: " + (", ".join(gaps) if gaps else "none above threshold")))
+                        (f"{len(gaps)} stock(s) miss more than {max_gap_share:.0%} of the last 90 days: {_short_list(gaps)}"
+                         if gaps else "no stock misses more than "
+                         f"{max_gap_share:.0%} of the last 90 days")))
 
     hist = p.groupby("ticker").size()
     short = hist[hist < min_history].index.tolist()
     checks.append(Check("history", "warn" if short else "ok",
-                        f"tickers with fewer than {min_history} days: {', '.join(short) or 'none'}"))
+                        (f"{len(short)} of {len(hist)} stocks have fewer than {min_history} days: {_short_list(short)}"
+                         if short else f"all {len(hist)} stocks have at least {min_history} days")))
 
     latest_tk = p[p["Date"] == last]["ticker"].nunique()
     n_tk = p["ticker"].nunique()

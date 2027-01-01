@@ -10,7 +10,6 @@ import './ValidityLab.css';
 import { TICKERS as FALLBACK_TICKERS, TICKER_MAP } from '../config/constants';
 import './Dashboard.css';
 
-const SIGNAL_ICON = { BULLISH: '🟢', BEARISH: '🔴', NEUTRAL: '🟡', NO_DATA: '⚪' };
 
 const Dashboard = () => {
   const [tickers,          setTickers]          = useState(FALLBACK_TICKERS);
@@ -18,7 +17,8 @@ const Dashboard = () => {
   const [selectedTicker,   setTicker]            = useState('1120');
   const [modelMetrics,     setMetrics]           = useState(null);
   const [walkForward,      setWalkForward]       = useState(null);
-  const [portfolioSignals, setPortfolioSignals]  = useState({});
+  const [studyStocks,      setStudyStocks]       = useState(null);
+  const [prodSignals,      setProdSignals]       = useState(null);
   const [loading,          setLoading]           = useState(true);
   const [error,            setError]             = useState(null);
   const [activeTab,        setActiveTab]         = useState('news');
@@ -43,11 +43,12 @@ const Dashboard = () => {
         const pick = (name) => rows.find((r) => r.model === name);
         const lp = pick('logistic:price'); const mj = pick('baseline:majority');
         if (lp && mj) setWalkForward({ acc: lp.accuracy, majority: mj.accuracy, auc: lp.auc });
+        if (rep?.panel?.tickers) setStudyStocks(rep.panel.tickers.length);
       } catch { /* report not generated yet */ }
       try {
-        const sigs = await apiService.getPortfolioSignals(1);
-        setPortfolioSignals(sigs || {});
-      } catch { /* non-fatal */ }
+        const prod = await apiService.getProductionReport();
+        if (prod?.signals?.signals?.length) setProdSignals(prod.signals);
+      } catch { /* no production run yet */ }
       setError(null);
     } catch {
       setError('Live backend data not available. Showing offline fallback metadata.');
@@ -58,8 +59,10 @@ const Dashboard = () => {
 
   const info = tickerMap[selectedTicker];
 
-  const bullishCnt = Object.values(portfolioSignals).filter((s) => s.signal === 'BULLISH').length;
-  const bearishCnt = Object.values(portfolioSignals).filter((s) => s.signal === 'BEARISH').length;
+  const prodList = prodSignals?.signals || [];
+  const overCnt  = prodList.filter((s) => s.signal === 'overweight').length;
+  const underCnt = prodList.filter((s) => s.signal === 'underweight').length;
+  const SIG_CLASS = { overweight: 'bullish', underweight: 'bearish', neutral: 'neutral' };
 
   if (loading) return (
     <div className="loading-screen">
@@ -81,7 +84,7 @@ const Dashboard = () => {
           <select id="ticker-select" value={selectedTicker} onChange={(e) => setTicker(e.target.value)}>
             {tickers.map((t) => (
               <option key={t.code} value={t.code}>
-                {SIGNAL_ICON[portfolioSignals[t.code]?.signal] || '⚪'} {t.code} — {t.name}
+                {t.code} — {t.name}
               </option>
             ))}
           </select>
@@ -92,7 +95,10 @@ const Dashboard = () => {
         {error && <div className="alert-error">⚠️ {error}</div>}
 
         <section className="kpi-grid">
-          <article className="kpi-card"><h4>Coverage</h4><p>{tickers.length} Saudi stocks</p></article>
+          <article className="kpi-card">
+            <h4>Coverage</h4>
+            <p>{studyStocks ? `${studyStocks} stocks in the study` : `${tickers.length} Saudi stocks`}</p>
+          </article>
           <article className="kpi-card">
             <h4>Walk-forward accuracy (price model)</h4>
             <p>{walkForward
@@ -100,27 +106,29 @@ const Dashboard = () => {
               : 'Run the Validity Lab study'}</p>
           </article>
           <article className="kpi-card">
-            <h4>Today's Signals</h4>
-            <p>🟢 {bullishCnt} Bullish · 🔴 {bearishCnt} Bearish</p>
+            <h4>Next-session signals{prodSignals?.as_of ? ` (data to ${prodSignals.as_of})` : ''}</h4>
+            <p>{prodList.length
+              ? `${overCnt} overweight · ${underCnt} underweight · monitor only`
+              : 'Run the Production service'}</p>
           </article>
         </section>
 
-        {Object.keys(portfolioSignals).length > 0 && (
+        {prodList.length > 0 && (
           <section className="card portfolio-strip">
-            <h3 className="strip-title">Portfolio Overview — Live Signals</h3>
+            <h3 className="strip-title">Ranked by the production model · chance of beating the market tomorrow · monitor only, no demonstrated edge</h3>
             <div className="strip-grid">
-              {Object.entries(portfolioSignals).map(([code, s]) => (
+              {prodList.map((s) => (
                 <div
-                  key={code}
-                  className={`strip-item ${(s.signal || 'neutral').toLowerCase()}`}
-                  onClick={() => setTicker(code)}
-                  title={s.explanation || ''}
+                  key={s.ticker}
+                  className={`strip-item ${SIG_CLASS[s.signal] || 'neutral'}`}
+                  onClick={() => setTicker(s.ticker)}
+                  title={tickerMap[s.ticker]?.name || s.ticker}
                   style={{ cursor: 'pointer' }}
                 >
-                  <span className="strip-ticker">{code}</span>
-                  <span className="strip-signal">{SIGNAL_ICON[s.signal] || '⚪'} {s.signal}</span>
-                  <span className="strip-score">{s.score > 0 ? '+' : ''}{s.score?.toFixed(2)}</span>
-                  {s.macro_dampener > 0.05 && <span className="strip-warn" title="Macro dampener active">⚠️</span>}
+                  <span className="strip-ticker">{s.ticker}</span>
+                  <span className="strip-name">{tickerMap[s.ticker]?.name || ''}</span>
+                  <span className="strip-signal">{s.signal}</span>
+                  <span className="strip-score">{(s.prob_outperform * 100).toFixed(1)}%</span>
                 </div>
               ))}
             </div>

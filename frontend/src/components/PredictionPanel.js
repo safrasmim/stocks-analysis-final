@@ -30,7 +30,7 @@ const PredictionPanel = ({ ticker, tickerInfo }) => {
     <div className="pred-panel">
       <div className="panel-head">
         <h2>Inference Console</h2>
-        <p>{tickerInfo?.name || ticker} · Macro-news driven directional forecast</p>
+        <p>{tickerInfo?.name || ticker} · Demonstration of the March prototype model. Its random-split scores are not out-of-sample, and the Validity Lab finds no next-day skill in headline tone.</p>
       </div>
 
       <div className="controls">
@@ -65,8 +65,11 @@ const PredictionPanel = ({ ticker, tickerInfo }) => {
           <tbody>
             {predictions.map((p, i) => (
               <tr key={i}>
-                <td>{p.headline}</td>
-                <td><span className={`badge ${p.prediction === 'UP' ? 'badge-up' : 'badge-down'}`}>{p.prediction}</span></td>
+                <td>
+                  {p.headline}
+                  {p.warning && <div className="pred-warning">{p.prediction === 'UNKNOWN' ? 'Could not score: ' : ''}{p.warning}</div>}
+                </td>
+                <td><span className={`badge ${p.prediction === 'UP' ? 'badge-up' : p.prediction === 'DOWN' ? 'badge-down' : 'badge-unknown'}`}>{p.prediction === 'UNKNOWN' ? 'No score' : p.prediction}</span></td>
                 <td>{p.signal}</td>
                 <td>{p.confidence?.toFixed?.(1) ?? p.confidence}%</td>
               </tr>

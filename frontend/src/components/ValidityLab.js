@@ -266,6 +266,87 @@ function EventStudy({ es }) {
   );
 }
 
+
+const pv = (p) => (p === null || p === undefined ? '—' : p < 0.001 ? '< 0.001' : Number(p).toFixed(3));
+
+function Headline({ report }) {
+  const rows = report.results || [];
+  const pick = (m) => rows.find((r) => r.model === m);
+  const mj = pick('baseline:majority');
+  const lp = pick('logistic:price');
+  const rv = pick('baseline:reversal');
+  const learned = rows.filter((r) => !r.model.startsWith('baseline'));
+  const best = learned.reduce((a, b) => ((b.auc || 0) > (a?.auc || 0) ? b : a), null);
+  const mt = report.robustness?.multiple_testing?.rows || [];
+  const sigLearned = mt.filter((r) => !r.model.startsWith('baseline') && r.p_holm < 0.05);
+  const newsRows = rows.filter((r) => /\+(news|finbert)$/.test(r.model) && r.model.startsWith('logistic'));
+  const nr = report.news_reaction;
+  const all = nr?.visibility?.[0];
+  const res = nr?.visibility?.find((v) => v.group === 'results');
+  return (
+    <div className="vl-headline">
+      <h3>What the study finds</h3>
+      <ul>
+        {mj && best && <li>No learned model beats always predicting the majority direction: best AUC {fmt(best.auc)} ({best.model}),
+          accuracy {pct(best.accuracy)} against {pct(mj.accuracy)}; {sigLearned.length ? `${sigLearned.length} survive` : 'none survives'} the Holm correction.</li>}
+        {lp && newsRows.length > 0 && <li>News does not help predict the next day: adding it to prices changes the AUC by at most{' '}
+          {fmt(Math.max(...newsRows.map((r) => Math.abs((r.auc || 0) - (lp.auc || 0)))))}, with either a word list or FinBERT.</li>}
+        {all && <li>News is priced on the day it lands: the move on a news day is {fmt(all.move_z.event_mean / all.move_z.control_mean, 2)}x that of a quiet day
+          {res ? `, ${fmt(res.move_z.event_mean / res.move_z.control_mean, 2)}x for results announcements` : ''} (p {pv(all.move_z.p)}).</li>}
+        {rv && <li>Short-term reversal is the only pattern that survives the correction, but it earns {fmt(rv.breakeven_cost_bps, 1)} bps a trade before costs,
+          so it cannot be traded.</li>}
+      </ul>
+    </div>
+  );
+}
+
+const VIS_COLS = [['move_z', 'Move size (volatility units)'], ['gap_z', 'Opening jump'],
+  ['rng_ratio', 'Range vs median'], ['log_vol_ratio', 'Volume vs median']];
+
+function NewsReaction({ nr }) {
+  if (!nr) return <p className="vl-note">Runs when real news or announcements are supplied.</p>;
+  if (nr.skipped) return <p className="vl-note">Skipped: {nr.skipped}</p>;
+  const cell = (c, key) => {
+    if (!c) return '—';
+    const f = key === 'log_vol_ratio' ? (v) => `${Math.exp(v).toFixed(2)}x` : (v) => Number(v).toFixed(2);
+    return `${f(c.event_mean)} vs ${f(c.control_mean)} (p ${pv(c.p)})`;
+  };
+  const dirCols = [['days_-5_to_-1', 'Days −5 to −1'], ['open_gap', 'Opening jump'], ['reaction_day', 'Reaction day'],
+    ['next_day', 'Next day'], ['days_+2_to_+5', 'Days +2 to +5']];
+  return (
+    <>
+      <p className="vl-note">Each news day is compared with quiet days of the same date (no item for that stock within three
+        trading days); p-values use one news-minus-quiet difference per date. {nr.n_events} news days,{' '}
+        {nr.n_control_days} quiet days.</p>
+      <div className="vl-scroll">
+        <table className="vl-table">
+          <thead><tr><th>News day</th><th>n</th>{VIS_COLS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+          <tbody>{(nr.visibility || []).map((r) => (
+            <tr key={r.group}><td>{r.group.replace('timing: ', '').replace('_', ' ')}</td><td>{r.n}</td>
+              {VIS_COLS.map(([k]) => <td key={k} className={r[k]?.p < 0.05 ? 'vl-sig' : ''}>{cell(r[k], k)}</td>)}</tr>))}
+          </tbody>
+        </table>
+      </div>
+      <h4>Results announcements by profit direction</h4>
+      {nr.direction?.length ? (
+        <div className="vl-scroll">
+          <table className="vl-table">
+            <thead><tr><th>Profit</th><th>n</th>{dirCols.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+            <tbody>{nr.direction.map((r) => (
+              <tr key={r.group}><td>{r.group}</td><td>{r.n}</td>
+                {dirCols.map(([k]) => <td key={k} className={r[k]?.p < 0.05 ? 'vl-sig' : ''}>
+                  {r[k]?.mean === null || r[k]?.mean === undefined ? '—' : `${(r[k].mean * 100).toFixed(2)}%`} (p {pv(r[k]?.p)})</td>)}</tr>))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="vl-note">The profit change was found in {nr.results_with_profit_direction} of {nr.results_events} results
+          announcements. The news feed carries titles only; the full announcement text is needed for this test.</p>
+      )}
+    </>
+  );
+}
+
 export default function ValidityLab() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
@@ -306,10 +387,12 @@ export default function ValidityLab() {
             <span>{report.n_trials} configurations tried</span>
             {report.data_sources && Object.values(report.data_sources).map((d) => <span key={d}>{d}</span>)}
           </div>
+          <Headline report={report} />
           <section><h3>What an examiner will ask</h3><Questions questions={report.examiner_questions} /></section>
           <section><h3>Out-of-sample results</h3><Results results={report.results} /></section>
           <section><h3>Net annual return as trading costs rise</h3><CostChart results={report.results} /></section>
           <section><h3>Robustness, power and feature importance</h3><Robustness rb={report.robustness} /></section>
+          <section><h3>Is news priced on the day it lands?</h3><NewsReaction nr={report.news_reaction} /></section>
           <section><h3>Announcement event study</h3><EventStudy es={report.event_study} /></section>
           <section><h3>Integrity and leakage tests</h3><Integrity integrity={report.integrity} /></section>
           <section><h3>Data audit</h3><DataAudit datasets={report.data_audit} /></section>

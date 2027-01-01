@@ -29,3 +29,19 @@
 .legacy-warning { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 8px; padding: .6rem .9rem; font-size: .85rem; margin-bottom: .75rem; }
 .validity-lab h4 { margin: 1.25rem 0 .5rem; color: #475569; font-size: .95rem; }
 .vl-callout { border-radius: 6px; padding: .7rem .9rem; margin: .4rem 0 .8rem; line-height: 1.45; }
+/* Keep long model names and evidence inside their cards */
+.validity-lab { min-width: 0; }
+.vl-questions { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.vl-q, .vl-evidence, .vl-table td { overflow-wrap: anywhere; }
+.vl-headline { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: .9rem 1rem; margin-top: 1rem; }
+.vl-headline h3 { margin: 0 0 .4rem; }
+.vl-headline ul { margin: .3rem 0 0 1.1rem; padding: 0; }
+.vl-headline li { margin: .2rem 0; color: #1e293b; }
+
+@media print {
+  .vl-questions { grid-template-columns: repeat(2, 1fr); }
+  .vl-scroll { overflow: visible; }
+  .vl-table { font-size: .68rem; }
+  .vl-table th { white-space: normal; }
+  .vl-q, .vl-table tr { break-inside: avoid; }
+}

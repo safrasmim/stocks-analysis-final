@@ -17,16 +17,10 @@ const ModelComparison = ({ metrics }) => {
 
   const cols = ['accuracy', 'precision', 'recall', 'f1_score', 'roc_auc'];
 
-  const best = {};
-  cols.forEach(c => {
-    const vals = rows.map(r => r[c]).filter(v => v != null);
-    best[c] = vals.length ? Math.max(...vals) : null;
-  });
-
   const fmt = (val) => (val != null ? (val * 100).toFixed(2) + '%' : '—');
 
   const modelLabel = (key) => ({
-    ensemble:      'Ensemble (Best)',
+    ensemble:      'Ensemble',
     random_forest: 'Random Forest',
     xgboost:       'XGBoost',
     lstm:          'LSTM',
@@ -48,7 +42,7 @@ const ModelComparison = ({ metrics }) => {
             <tr key={i}>
               <td className="model-name">{modelLabel(row.model)}</td>
               {cols.map(c => (
-                <td key={c} className={row[c] != null && row[c] === best[c] ? 'best-cell' : ''}>
+                <td key={c}>
                   {fmt(row[c])}
                 </td>
               ))}

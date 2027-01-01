@@ -56,7 +56,6 @@ export default function HybridDashboard() {
     if (selectedTicker) refreshSignal(selectedTicker);
   }, [selectedTicker]);
 
-  const activeModel = summary?.active_model || {};
   const coverage = summary?.coverage || {};
   const signalState = summary?.signal_state || {};
 
@@ -108,9 +107,9 @@ export default function HybridDashboard() {
           sub={`${coverage.tickers_fallback_only || 0} fallback-only • ${coverage.tickers_no_data || 0} pending`}
         />
         <Card
-          title="Active Model"
-          value={`${(activeModel.name || "xgboost").toUpperCase()}-${activeModel.feature_mode || "inline"}`}
-          sub={`Random-split Acc ${(100 * (activeModel.accuracy || 0)).toFixed(1)}% • not out-of-sample`}
+          title="Signal method"
+          value="Rule-based score"
+          sub="News, macro regime and price trend. Whether any of them predicts is tested in the Validity Lab."
         />
         <Card
           title="Signal State"
@@ -220,7 +219,9 @@ function TickerCard({ data, active, onClick }) {
         <span style={{ color: statusColor, fontSize: 12 }}>{statusText}</span>
       </div>
       <div style={{ fontSize: 14, marginTop: 4 }}>{data.name}</div>
-      <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>{data.sector}</div>
+      {data.sector && data.sector !== "General" ? (
+        <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>{data.sector}</div>
+      ) : null}
       <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 6 }}>{data.latest_item_date || data.reason}</div>
     </button>
   );

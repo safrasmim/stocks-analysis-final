@@ -17,3 +17,5 @@ th { background: #f8fafc; }
 .badge-up { color: #065f46; background: #d1fae5; }
 .badge-down { color: #991b1b; background: #fee2e2; }
 .alert-error { background: #fff4f4; border: 1px solid #f7b2b2; color: #8d1c1c; border-radius: 8px; padding: .55rem .75rem; }
+.pred-warning { color: #92400e; font-size: .78rem; margin-top: .25rem; }
+.badge-unknown { background: #e2e8f0; color: #334155; }
